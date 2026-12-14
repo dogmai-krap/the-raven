@@ -1,0 +1,48 @@
+# Changelog
+
+Copyright (c) 2026 ph.d.park@gmail.com. All rights reserved.
+
+## 2026-12-15 (VER 1215A)
+
+### Added
+- Mechanically plausible aircraft art, top and side views: player fighter, interceptor, armoured gunship, alien strike craft, item transport and strike jet (intakes with bleed slots, rotary-cannon muzzles, petal-ring afterburner nozzles, wing hardpoints with missiles / rocket pods / bombs, flap and aileron hinges, canted fins, framed canopies with seats).
+- Boss hardware overhaul: twin-barrel armoured turrets (coil railguns on the Citadel), Iron Leviathan VLS cells / CIWS / flak mounts / three main engines, Hive Queen acid-spitter organs and mandibles, Overmind Citadel thruster banks / shield dishes / docking bay.
+- Copyright line on the title screen and the ending screen; `@` glyph in the bitmap font.
+- `README.md` rewritten in English with the copyright / license notice; this changelog.
+
+### Changed
+- Player afterburner flames now come out of the twin nozzles.
+- Version label moved to the top left of the title screen; "ORIGINAL GAME" line removed.
+- The deck now has a fifth arresting wire (`WIRES = [16, 30, 44, 58, 72]`).
+
+## 2026-12-14
+
+### Added
+- Vector bosses for the high-quality graphics modes (hull cached, parts drawn live: tracking turrets, eyes, maw, mine pods, cores).
+- Game retitled **The Raven** (title screen, page title, README).
+
+### Changed
+- Colours are vivid again: the muted "comfort" palette is off (`COMFORT = false`) because it made the picture hazy.
+- High-quality graphics are now the default for new visitors (saved choice still wins).
+- Brighter sea palette with long whitecap crests; whiter clouds.
+- Enemy outlines about 40% thinner and lighting / glints weaker than the player jet.
+
+### Fixed
+- Dark horizontal seams between background chunks.
+
+### Removed
+- Unused `sprites_png/` export folder.
+
+### Infrastructure
+- Repository made public and published on GitHub Pages: https://dogmai-krap.github.io/the-raven/
+- Birds added to the stage 1 sea background.
+
+## 2026-12-11 (VER 1211G)
+
+- Graphics quality levels 1 / 2 / 3 (keys 1-3, saved); vector art for enemies, tanks and terrain at the higher levels.
+- Side view (V), carrier take-off, landing mission after each stage, low-glare palette.
+
+## 2026-11-17
+
+- First playable prototype: title -> stages -> bosses -> tally -> shop -> ending -> LOOP 2, game over / continue.
+- Fixed bosses not dying (hull absorbed bullets before parts) and debug warp key 9 not advancing `stageT`.

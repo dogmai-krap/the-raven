@@ -22,7 +22,7 @@ const VULCAN = [null,
   [[0, 0], [-3, 0], [3, 0], [-6, -8], [6, 8], [-8, -16], [8, 16]],
   [[0, 0], [-3, 0], [3, 0], [-6, -6], [6, 6], [-8, -13], [8, 13], [-10, -22], [10, 22]]];
 
-const VERSION = '1214A'; // shown on the title screen: confirms the browser loaded this build
+const VERSION = '1215A'; // shown on the title screen: confirms the browser loaded this build
 let cv, ctx, G, P;
 
 // ---- input -------------------------------------------------------------------

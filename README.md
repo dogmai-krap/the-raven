@@ -1,123 +1,122 @@
-# THE RAVEN — 8-bit vertical shooter (prototype)
+# THE RAVEN — vertical shooter (prototype)
 
-Raiden 계열 종스크롤 슈팅 + Xenon 2 / Amiga 감성(바이오메카 스테이지, 스테이지 사이 상점, copper bar, 코러스 칩튠)을 참고한 **오리지널** 게임.
-HTML5 Canvas + 순수 JS (외부 의존성 없음). 논리 해상도 240x320 세로, 정수 배율 픽셀 스케일.
+A **original** vertical-scrolling shooter inspired by the Raiden family, with Xenon 2 / Amiga flavour
+(a biomechanical stage, a shop between stages, copper bars, chorus chiptunes).
+HTML5 Canvas + plain JavaScript, no dependencies. Logical resolution 240x320 (portrait), integer-scaled.
 
-## 실행 (Ubuntu)
+Live build: https://dogmai-krap.github.io/the-raven/
+
+## Copyright and license
+
+Copyright (c) 2026 ph.d.park@gmail.com. All rights reserved.
+The copyright and the license for this game are held by **ph.d.park@gmail.com** — contact that address for any use, redistribution or licensing terms.
+
+## Running
 
 ```bash
-./run.sh                 # 로컬 서버(8765) + 기본 브라우저 (Linux·macOS 공용)
-# 또는 그냥
+./run.sh                 # local server (port 8765) + default browser (Linux and macOS)
+# or simply
 firefox index.html
 ```
 
-## 조작
+## Controls
 
-| 키 | 동작 |
+| Key | Action |
 |---|---|
-| 방향키 / WASD | 이동 |
-| Z / Space (누르고 있기) | 사격 |
-| X | 폭탄 (화면 전체 공격 + 탄 소거 + 무적) |
-| V | 시점 전환: 상공(TOP, 종스크롤) ↔ 측면(SIDE, 왼→오 횡스크롤). 타이틀 우상단 VIEW 버튼 탭도 가능, 설정은 저장됨 |
-| P / Esc | 일시정지 |
-| M / F | 음소거 / 전체화면 |
-| 1 / 2 / 3 | 그래픽 품질 8-BIT / 16-BIT / 32-BIT (언제든, 설정 저장). 타이틀 우상단 GFX 버튼 탭도 가능 |
-| 타이틀에서 Shift+1·2·3 | 해당 스테이지부터 시작 (테스트용) |
-| 플레이 중 9 | 보스로 워프 (디버그) |
-| 플레이 중 8 | 착함 미션으로 바로 이동 (디버그) |
+| Arrow keys / WASD | Move |
+| Z / Space (hold) | Fire |
+| X | Bomb (damages everything on screen, clears bullets, brief invulnerability) |
+| V | Switch view: TOP (vertical scroll) <-> SIDE (left-to-right scroll). Also the VIEW button at the top right of the title screen; the choice is saved |
+| P / Esc | Pause |
+| M / F | Mute / fullscreen |
+| 1 / 2 / 3 | Graphics quality 1 / 2 / 3 at any time (saved). Also the GFX button on the title screen |
+| Shift+1..5 on the title | Start at that stage (testing) |
+| 9 during play | Warp to the boss (debug) |
+| 8 during play | Jump to the landing mission (debug) |
 
-터치: 화면 드래그 = 상대 이동 + 자동 사격, 우하단 BOMB 버튼, 상점은 항목 탭으로 구매.
+Touch: drag = relative movement + auto-fire, BOMB button at the bottom right, tap items in the shop to buy.
 
-## 게임 흐름
+## Game flow
 
-**이륙 (모든 스테이지 시작 시)**: 항공모함 엘리베이터로 갑판에 올라옴 → **Space(또는 터치 유지)로 가속** → 이륙 속도(110KT) 이상에서 **↑(또는 위로 스와이프)로 이륙**. 너무 느리게 ↑ = TOO SLOW. 활주로는 화면보다 길어 카메라가 따라가며, ↓로 브레이크(항공기는 후진 불가). 갑판 끝까지 이륙 못 하면 공중에서 크게 선회(뱅크)해 항모 옆을 지나 되돌아오고 엘리베이터에서 다시 시작 (라이프 손실 없음). 랜딩기어는 이륙 전 내려와 있다가 이륙 직후 접히고, 착함 때는 속도가 ~190KT 아래로 떨어지면 자동으로 내려옴. 2·3스테이지(동굴/우주)는 바다 위에서 이륙한 뒤 암전으로 해당 스테이지 배경에 진입.
+**Take-off (start of every stage):** the plane rises on the carrier elevator -> **hold Space (or touch) to accelerate** -> at or above take-off speed (110 KT) press **Up (or swipe up)** to lift off. Too slow = TOO SLOW. The runway is longer than the screen and the camera follows; Down brakes (aircraft cannot reverse). If you reach the end of the deck without taking off, the plane banks in a wide turn past the carrier and comes back to the elevator (no life lost). The landing gear is down before take-off, retracts right after, and drops automatically on landing when speed falls below about 190 KT. Stages 2 and 3 (cave / space) take off over the sea and then fade into the stage background.
 
-**착함 미션 (매 스테이지 클리어 후, 항상 측면뷰)**: 속도계(KT)를 보며 **←로 감속 / →로 가속**, **↑↓로 피치** 조절해 활강.
-안전 속도 120–170KT로 어레스팅 와이어 구간(갑판 뒤쪽)에 접지해야 함. 너무 빠르면 와이어가 끊어져 바다로, 하강률 과다 = HARD LANDING, 선미 아래 = RAMP STRIKE, 와이어 지나쳐 접지 = BOLTER.
-3회 기회, 성공 보너스 20000(실패마다 -5000), 145±12KT·완만한 접지면 PERFECT +10000. HUD의 GLIDE HIGH/LOW/ON 표시가 활강 경로 가이드.
+**Landing mission (after every stage, always side view):** watch the speedometer (KT); **Left = slow down / Right = speed up**, **Up/Down = pitch** to glide in.
+Touch down on the arresting-wire section (rear of the deck) at a safe speed of 120-170 KT. Too fast: the wire snaps and you fall into the sea. Excess sink rate = HARD LANDING, below the stern = RAMP STRIKE, touching down past the wires = BOLTER.
+Three attempts; success bonus 20000 (-5000 per failure); a PERFECT (145 +/- 12 KT, gentle touchdown) adds +10000. The HUD GLIDE HIGH / LOW / ON indicator is the glide-path guide. The deck has **five** arresting wires.
 
-**공중급유 (스테이지 3·4 종료 후, 항모 착함 대신)**: 수송기가 호스 끝 노즐(드로그)을 늘어뜨리고 비행 중. ←/→로 수송기 속도(130KT)에 상대속도를 맞추고 ↑/↓로 고도를 맞춰 기수 프로브를 노즐에 꽂는다.
-상대속도 ±10KT 이내로 접촉하면 CONNECTED, 너무 빠르면 DROGUE HIT, 놓치면 MISSED. 연결 후 위치(창 범위)를 유지해야 연료가 차며 벗어나면 DISCONNECTED. 3회 기회, 보너스 20000(-5000/실패), 무결점 PERFECT +10000, 폭탄 +1. `STAGES[i].land: 'tanker'`로 지정.
+**Aerial refuelling (after stages 3 and 4, instead of carrier landing):** a tanker flies with its hose drogue trailing. Match the tanker speed (130 KT) with Left/Right and altitude with Up/Down, and plug the nose probe into the drogue.
+Contact within +/-10 KT relative speed = CONNECTED; too fast = DROGUE HIT; miss = MISSED. Stay inside the window to take on fuel, otherwise DISCONNECTED. Three attempts, bonus 20000 (-5000 per failure), flawless PERFECT +10000, +1 bomb. Set with `STAGES[i].land: 'tanker'`.
 
-타이틀 → STAGE 인트로 → 웨이브 (~70초) → WARNING → 보스 (파츠 파괴 → 코어 개방) → STAGE CLEAR 정산
-→ **SUPPLY DEPOT 상점** (적이 떨어뜨린 코인으로 구매) → 다음 스테이지 … → 엔딩 → LOOP 2 (난이도 상승)
+Title -> STAGE intro -> waves (~70 s) -> WARNING -> boss (destroy parts -> core opens) -> STAGE CLEAR tally
+-> **SUPPLY DEPOT shop** (spend coins dropped by enemies) -> next stage ... -> ending -> LOOP 2 (harder)
 
-| Stage | 테마 | 보스 |
+| Stage | Theme | Boss |
 |---|---|---|
-| 1 CORAL COAST | 바다/섬, 구름 패럴랙스, 지상 전차 | IRON LEVIATHAN (전함: 포탑 2 + 리액터) |
-| 2 BIO HIVE | Xenon 2풍 생체 동굴 벽, 벽면 폴립, 포자 | HIVE QUEEN (눈 2 + 입, 나선탄) |
-| 3 ORBITAL CITADEL | 우주 정거장 + 별 패럴랙스, 기뢰, 크레이터 행성 | OVERMIND CITADEL (캐논 2 + 기뢰 포드 2 + 코어) |
-| 4 MAGMA HIVE | 스테이지 2 배경 재활용(붉은 틴트, 다른 시드), 더 빡빡한 웨이브 | HIVE QUEEN MK2 (HP ×1.5) |
-| 5 OMEGA CITADEL | 스테이지 3 배경 재활용(보라 틴트, 붉은 행성), 최종 | OVERMIND CITADEL MK2 (HP ×1.5) |
+| 1 CORAL COAST | Sea and islands, cloud parallax, ground tanks | IRON LEVIATHAN (flying battleship: 2 twin-gun turrets + reactor) |
+| 2 BIO HIVE | Xenon 2-style living cave walls, wall polyps, spores | HIVE QUEEN (2 eyes + maw, spiral shots) |
+| 3 ORBITAL CITADEL | Space station + star parallax, mines, cratered planet | OVERMIND CITADEL (2 railguns + 2 mine pods + core) |
+| 4 MAGMA HIVE | Stage 2 background reused (red tint, other seed), tighter waves | HIVE QUEEN MK2 (HP x1.5) |
+| 5 OMEGA CITADEL | Stage 3 background reused (purple tint, red planet), final | OVERMIND CITADEL MK2 (HP x1.5) |
 
-`STAGES[i].bg/boss/tint/variant`로 배경·보스·틴트를 지정. 폭탄은 시작 6개(최대 9). 타이틀에서 Shift+1~5 로 해당 스테이지 시작.
+`STAGES[i].bg/boss/tint/variant` select background, boss and tint. You start with 6 bombs (max 9).
 
-아이템: **P**(빨강=Vulcan 확산 / 파랑=Laser 집중, 색이 주기적으로 바뀜, 같은 색이면 레벨업), **M**(유도 미사일), **B**(폭탄), **$**(코인).
-1UP: 100,000점, 이후 200,000점마다.
+Items: **P** (red = Vulcan spread / blue = Laser focus, colour cycles, same colour levels up), **M** (homing missiles), **B** (bomb), **$** (coin).
+1UP at 100,000 points, then every 200,000.
 
-## 코드 구조
+## Code layout
 
 ```
-index.html        캔버스 + 스크립트 로드
-js/gfx.js         팔레트, ASCII 스프라이트, 픽셀 도형, 5x5 비트맵 폰트, copper bar
-js/audio.js       WebAudio 효과음 + 스텝 시퀀서 (스테이지/보스/상점 곡)
-js/world.js       스테이지별 절차적 타일 배경 + 패럴랙스
-js/entities.js    적 정의/행동, 웨이브 스크립트(SCRIPTS), 아이템, 이펙트, 보스
-js/hd.js          그래픽 2/3용 벡터 아트(ART), 연속 지형 배경(BGHD), 측면 하늘/바다
-js/game.js        상태 머신, 플레이어, 입력(키보드/터치), 시점 전환, 이륙/착함, HUD, 상점, 렌더, 메인 루프(60Hz 고정)
+index.html        canvas + script loader
+js/gfx.js         palette, ASCII sprites, pixel shapes, 5x5 bitmap font, copper bars
+js/audio.js       WebAudio effects + step sequencer (stage / boss / shop music)
+js/world.js       procedural tile backgrounds per stage + parallax
+js/entities.js    enemy definitions / behaviour, wave scripts (SCRIPTS), items, effects, bosses
+js/hd.js          vector art for graphics quality 2/3: first-pass ART, continuous terrain (BGHD), side sky/sea, boss bodies
+js/hd2.js         mechanically detailed aircraft + boss hardware (overrides the first-pass ART entries)
+js/px.js          hand-authored pixel sprites for graphics quality 1
+js/game.js        state machine, player, input (keyboard / touch), view switch, take-off / landing, HUD, shop, render, main loop (fixed 60 Hz)
 ```
 
-**시점 구조**: 시뮬레이션은 항상 세로 좌표(240x320, 전진 = -y)로 돌고, SIDE 뷰는 같은 월드를 90° 회전해 320x240 화면에 그림
-(`inSim()` 변환, `upright()`로 스프라이트/텍스트만 다시 세움). 그래서 웨이브/보스/탄막 코드는 두 시점이 공유.
-측면 전용: 프로필 스프라이트(`SPR.*S`), 측면 배경(`BG.drawSide`, 바닥/천장 `floorH/ceilH` — 지상 유닛이 바닥에 붙고 플레이어는 지형 밖으로 못 나감), IRON LEVIATHAN 측면 그림.
+**View model:** the simulation always runs in portrait coordinates (240x320, forward = -y). SIDE view draws the same world rotated 90 degrees onto a 320x240 screen (`inSim()` transform; `upright()` stands sprites and text back up), so wave / boss / bullet code is shared by both views.
+Side-only: profile sprites (`SPR.*S`), side backgrounds (`BG.drawSide`, floor / ceiling `floorH/ceilH` keep ground units on the floor and the player inside the terrain), the IRON LEVIATHAN side drawing.
 
-**그래픽 품질 1/2/3 (2026-12-11, VER 1211G)** — `GFX` 전역(gfx.js), localStorage `strato_gfx`.
-캔버스는 논리 240x320 좌표 그대로, 백버퍼만 `RES`(2~4)배 + `setTransform`. 픽셀 그리기 코드는 공통.
-- 1 (8-BIT): 기존 픽셀 스프라이트/타일.
-- 2 (16-BIT) / 3 (32-BIT): `js/hd.js`의 새 아트를 사용. 같은 형태·디테일을 2는 밴드(단계) 음영, 3은 매끈한 음영 + 리벳·패널 디테일 + 스펙큘러 + 글로우 + 수면 반짝임 + 비네트로 그림.
-  - `ART.*`: 벡터로 그린 플레이어/적기/탱크(상공·측면), `attachArt()`가 SPR에 연결 → `hdOf()`가 품질별로 캐시. ART가 없는 스프라이트(탄·아이템·아이콘)는 `buildHD()`(Scale2x 업스케일 + 음영).
-  - `BGHD`: 상공 배경은 16px 타일 대신 연속 지형. 스테이지1 해안(수심·파도 포말·젖은 모래·잔디·나무 수관 음영), 스테이지2 생체 벽(갈비뼈 뼈벽·이빨·혈관·포자낭), 스테이지3 상세 선체 패널 타일 + 성운. 32px 청크를 제너레이터로 미리 조금씩 생성(프레임 끊김 방지). 측면뷰 하늘/바다/섬·야자수, 생체 벽, 금속 벽·행성.
-  - 게임 판정(`tileAt/isGround/floorH/ceilH`)은 그대로이고 HD 배경은 같은 노이즈 필드에서 그리므로 지형 위치가 일치.
-- 적기·탱크 1.5배: `ESCALE` — `drawEnemy`가 위치 기준 스케일, `mkEnemy`가 hw/hh에 곱함. 보스·아이템은 원래 크기.
-- 보스 본체, 항공모함, 폰트, 타이틀/상점 화면은 모든 품질에서 기존 그리기 그대로.
+**Graphics quality 1 / 2 / 3** — global `GFX` (gfx.js), localStorage key `strato_gfx`. The default is quality 3.
+The canvas keeps logical 240x320 coordinates and only the back buffer is `RES` (2-4) times larger via `setTransform`, so drawing code is shared.
+- 1: hand-authored pixel sprites and tiles.
+- 2 / 3: vector art from `js/hd.js` and `js/hd2.js`. Quality 2 uses banded shading; quality 3 uses smooth shading plus rivets, panel detail, specular, glow, sea glints and a vignette.
+  - `ART.*`: vector player / enemies / tanks (top and side). `attachArt()` binds them to `SPR`; `hdOf()` caches per quality. Sprites without ART (bullets, items, icons) go through `buildHD()` (Scale2x + shading). `softenEnemyArt()` gives enemies thinner outlines and flatter lighting than the player jet.
+  - Aircraft are drawn as real hardware: ramp intakes with bleed slots, rotary-cannon muzzles, petal-ring afterburner nozzles, hardpoints with missiles / rocket pods / bombs, flap and aileron hinges, canted fins, framed canopies with seats. Top views are authored nose-up and flipped for enemies (`flipDown`).
+  - Bosses (`bossBody` + `drawBossHD`): cached hull art plus live parts (twin-barrel armoured turrets that track the player, tracking eyes, maw, shuttered mine pods, opening cores). Iron Leviathan: VLS cells, CIWS, flak mounts, three main engines. Hive Queen: acid-spitter organs, mandibles, jointed legs. Overmind Citadel: thruster banks, shield dishes, docking bay, coil railguns.
+  - `BGHD`: continuous terrain instead of 16 px tiles (coast, living cave walls, hull-plate tiles + nebula), built in 32 px chunks by generators so frames never stall. Game collision (`tileAt/isGround/floorH/ceilH`) is unchanged and HD backgrounds read the same noise field, so terrain positions match.
+- Enemies and tanks are 1.5x (`ESCALE`).
+- Fonts and the title / shop screens are the same at every quality.
 
-**16비트 그래픽 (2026-12-11, VER 1211E)**: 플레이어 기체는 1.5배(상공 24x22, 측면 24x13)로 키우고 `PLAYER16` 램프 팔레트로 손으로 다시 그림(`{raw:true}`, 좌우 대칭은 `mirrorRows`). 나머지 스프라이트는 `sprite()`가 자동으로 `shade16()`을 적용: 실루엣 거리맵 기반 입체 음영(좌상단 광원, 5단계 양자화) + 색 있는 1px 외곽선. 적탄은 `{shade:false}`로 외곽선만. 피격 판정은 그대로 점 판정(반경 1.5). 배경·보스(절차적 그리기)는 아직 8비트 그대로.
+**Colour:** `gfx.js` has an optional muted "comfort" palette (`COMFORT`, `softColor()`). It is **off** by default now because it made the picture look hazy; set `COMFORT = true` to bring it back.
 
-**눈 피로 완화 팔레트**: `gfx.js`의 `softColor()`가 모든 `fillStyle` 색을 자동 변환 — 채도 55%로 감소, 명도를 좁은 중간 대역(순백·순흑 없음, 저대비)으로 압축, 약한 웜 톤(청색광 감소). 아이템 깜빡임도 느리게, 전체 화면 플래시는 최대 40%. 원색으로 되돌리려면 `COMFORT = false`.
+**Cache note:** the title screen shows `VER xxxx` (top left) so you can confirm which build loaded. `index.html` appends `?t=<time>` to every script, so stale browser caches never run old code. Just bump `VERSION` in `game.js` when you change code. `run.sh` serves with no-store headers.
 
-**캐시 주의**: 타이틀 우하단 `VER xxxx`로 로드된 빌드 확인. `index.html`은 JS를 매 로드마다 `?t=<시각>`을 붙여 불러오므로 브라우저 캐시로 옛 코드가 실행되지 않음 (`?v=` 수동 갱신 불필요). 코드 수정 시 `game.js`의 `VERSION`만 올리면 됨. `run.sh`는 no-store 헤더로 서빙.
+Stage content lives in `SCRIPTS` in `entities.js` (`[second, wave, args...]`).
 
-스테이지 구성은 `entities.js`의 `SCRIPTS` (`[초, 웨이브, 인자...]`) 를 수정하면 됨.
+## Android plan
 
-## Android 전환 계획
+1. Create an Android Studio project (gradle 8.7, JDK 17) and copy this folder into `assets/www/`.
+2. Full-screen, portrait-locked Activity + `WebView` (`javaScriptEnabled`, `WebViewAssetLoader` serving `https://appassets.androidplatform.net/`).
+3. Touch input, portrait resolution and audio unlock are already handled on the web side.
+4. Later if needed: vibration (JS interface), high-score storage, pause on `onPause` (`G.state='pause'`).
 
-1. Android Studio 프로젝트(`~/Android/Sdk`, gradle 8.7, jdk17 사용) 생성, `assets/www/`에 이 폴더 복사
-2. 전체화면 세로 고정 Activity + `WebView` (`javaScriptEnabled`, `WebViewAssetLoader`로 `https://appassets.androidplatform.net/` 로드)
-3. 터치 입력·세로 해상도·오디오 unlock은 이미 웹 쪽에서 처리됨
-4. 이후 필요 시: 진동(JS interface), 하이스코어 저장, 일시정지(onPause → `G.state='pause'`)
+## Status / resume notes (updated 2026-12-15)
 
-## 작업 상태 / 재개 메모 (2026-12-11 갱신)
+**Done**
+- Full prototype flow: title -> 5 stages -> bosses -> tally -> shop -> ending -> LOOP 2, game over / continue; take-off, landing, refuelling; side view.
+- Headless auto-play (take-off -> combat -> boss -> landing -> shop) runs without runtime errors in both views.
+- Published on GitHub Pages (see the link at the top).
 
-**2026-12-11 추가**: 측면뷰 전환(V), 항공모함 이륙, 스테이지 후 착함 미션, 저자극 팔레트. 헤드리스 자동 플레이로 양 시점 이륙→전투→보스→착함(성공/와이어 끊김/포기)→상점 흐름 런타임 에러 없음 확인. 사람이 직접 해본 이륙/착함 난이도 체감은 미검증.
+**Not verified**
+- Hand-played feel, sound and difficulty balance in a real browser; take-off / landing difficulty.
 
-### 2026-11-17 기준
+**Next candidates**
+1. Balance pass after hands-on play (boss HP: `BOSSES` in `entities.js`; waves: `SCRIPTS`; shop prices: `SHOP` in `game.js`).
+2. PWA (manifest + service worker). High scores are localStorage only; a global ranking needs a backend (Cloudflare Workers + D1 / Supabase).
+3. Android WebView wrapper (see "Android plan").
 
-**완료**
-- 웹 프로토타입 전체 흐름 구현: 타이틀 → 3 스테이지 → 보스 → 정산 → 상점 → 엔딩 → LOOP 2, 게임오버/컨티뉴
-- 헤드리스 Chromium 자동 플레이로 전 구간 런타임 에러 없음 확인 (스크린샷 확인 완료)
-- 수정한 버그: 보스 hull이 파츠보다 먼저 탄을 흡수해 보스가 안 죽던 문제(`hitBoss`), 디버그 키 9 워프가 `stageT`를 안 옮기던 문제
-
-**미검증**
-- 실제 브라우저에서 사람이 직접 플레이한 조작감 / 사운드 / 난이도 밸런스
-
-**다음 후보 (우선순위 미정, 사용자 결정 대기)**
-1. 직접 플레이 후 밸런스 조정 (보스 HP: `entities.js`의 `BOSSES`, 웨이브: `SCRIPTS`, 상점 가격: `game.js`의 `SHOP`)
-2. 웹 서비스: PWA(manifest + service worker) 추가 → GitHub Pages 또는 Cloudflare Pages 배포
-   - 공개 배포는 외부 게시이므로 호스팅/계정 확인 후 진행할 것
-   - 정식 서비스 전 이름 "STRATO FORCE" 상표 중복 검색
-   - 하이스코어는 현재 localStorage(로컬 전용) → 글로벌 랭킹은 백엔드 필요(Cloudflare Workers+D1 / Supabase)
-3. Android: WebView 래퍼 프로젝트 (위 "Android 전환 계획" 참고)
-
-**자동 테스트 재현**: playwright-core + `~/.cache/ms-playwright/chromium-1217/chrome-linux64/chrome` 로
-`file://.../index.html` 을 열고, `page.evaluate`에서 `P.inv=999; keys.KeyZ=true; update()` 를 반복 호출해 전 구간을 빠르게 진행
-(전역 `G`, `P`, `keys`, `pressed`, `update`, `startGame` 에 직접 접근 가능).
+**Automated test recipe:** open `index.html` with playwright / puppeteer and call, inside `page.evaluate`, things like `P.inv=999; keys.KeyZ=true; update()` repeatedly to run the whole game quickly (globals `G`, `P`, `keys`, `pressed`, `update`, `startGame` are reachable). For screenshots: `startGame(n); G.launch=null; G.carrier=null; G.phase='fight'; P.entering=false;`.

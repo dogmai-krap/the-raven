@@ -271,4 +271,218 @@ Object.assign(HD2, {
     nozzleSide(c, -6.8, 0.5, 2.8, 1.2, ['#ffffff', plasma, V.acc]);
   })
 });
+// ---- more aircraft: sweeper jet, item transport ------------------------------------------------------
+Object.assign(HD2, {
+  // small strike jet crossing the screen sideways: nose to -x, nozzle at +x
+  sweeper: () => artCanvas(17, 10, c => {
+    c.rotate(-Math.PI / 2); const V = EVAR[0], M = metal('#b8b4b0'), DK = '#6c6870';
+    for (const s of [1, -1]) {
+      poly(c, mx([1.0, 3.6, 2.0, 3.6, 3.5, 7.6, 2.6, 7.8], s)); paint(c, LG(c, -4, 0, 4, 0, metal(DK)));
+      poly(c, mx([1.0, 5.4, 4.4, 7.2, 4.4, 8.2, 1.2, 7.8], s)); paint(c, LG(c, -5, 0, 5, 0, M));
+      poly(c, mx([1.3, -2.4, 4.6, 3.2, 4.6, 5.0, 1.5, 4.2], s)); paint(c, LG(c, -5, 0, 5, 0, M));
+      lines(c, [mx([1.6, 3.6, 4.5, 4.4], s)], DK, 0.1);
+      poly(c, mx([3.4, 1.2, 4.6, 3.2, 4.6, 5.0, 3.2, 4.6], s)); paint(c, '#d83820', null);
+      aam(c, s * 4.7, 0.8, 3.4, '#d83820');
+      intake(c, s, 1.1, 2.5, -3.2, 1.6, DK);
+    }
+    sym(c, [0, -8.5, 0.5, -7.2, 0.9, -4.4, 1.3, 0, 1.4, 5.4, 1.0, 8.2, 0, 8.2]); paint(c, LG(c, -1.4, 0, 1.4, 0, M));
+    sym(c, [0, -8.5, 0.5, -7.2, 0.7, -6.2, 0, -6.2]); paint(c, DK, null); lines(c, [[0, -8.5, 0, -9.3]], '#c8ccd8', 0.15);
+    ell(c, 0, -3.4, 0.7, 1.7); paint(c, '#14161e', '#06080e'); ell(c, 0, -3.4, 0.5, 1.45); paint(c, LG(c, 0, -5, 0, -1.8, ['#a8fff4', '#00c8b8', '#044a48']), null);
+    lines(c, [[0, 1, 0, 6.2]], '#3c3840', 0.1);
+    nozzle(c, 0, 8.4, 1.0, 0.5, ['#ffffff', '#ffb040', '#ff5010']);
+  }),
+  // item transport: swept-wing airlifter, 4 turbofans, dorsal cargo rack with two orange containers, chin turret
+  carrier: () => artCanvas(28, 25, c => {
+    const V = EVAR[0], M = metal('#b4b0ac'), DK = '#6c6870'; flipDown(c, () => {
+      for (const s of [1, -1]) { // T-tail
+        poly(c, mx([1.4, 9.0, 8.6, 10.4, 8.6, 11.8, 1.6, 11.6], s)); paint(c, LG(c, -9, 0, 9, 0, M)); lines(c, [mx([2.0, 10.6, 8.2, 11.1], s)], DK, 0.12);
+      }
+      rr(c, -0.8, 5.4, 1.6, 6.8, 0.5); paint(c, LG(c, -1, 0, 1, 0, metal(DK)));
+      for (const s of [1, -1]) { // wing + 2 underslung turbofans each
+        poly(c, mx([2.8, -2.4, 13.4, 3.0, 13.4, 5.4, 2.8, 4.6], s)); paint(c, LG(c, -14, -3, 14, 5, M));
+        poly(c, mx([2.9, -2.3, 13.3, 2.9, 13.3, 3.6, 2.9, -1.4], s)); paint(c, LG(c, -14, 0, 14, 0, ['#e4e0dc', '#b4b0ac']), null);
+        lines(c, [mx([3.6, 3.9, 8.8, 4.2], s), mx([9.0, 4.2, 13.2, 4.6], s), mx([8.9, 3.4, 9.1, 5.0], s)], DK, 0.12);
+        for (const [nx, ny] of [[5.8, -3.6], [10.2, -1.0]]) {
+          rr(c, s * nx - 1.5, ny, 3.0, 8.4, 1.4); paint(c, LG(c, s * nx - 1.5, 0, s * nx + 1.5, 0, metal(DK, 1.1)));
+          lines(c, [[s * nx - 1.4, ny + 3.0, s * nx + 1.4, ny + 3.0], [s * nx - 1.4, ny + 5.4, s * nx + 1.4, ny + 5.4]], '#14161e', 0.12);
+          ell(c, s * nx, ny, 1.5, 0.7); paint(c, LG(c, s * nx - 1.5, 0, s * nx + 1.5, 0, ['#f4f4f8', '#9a9aa6']), '#10101a');
+          ell(c, s * nx, ny + 0.05, 1.08, 0.5); paint(c, '#08080e', null);
+          c.strokeStyle = softColor('#7a7a8a'); c.lineWidth = 0.09; c.beginPath(); for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283; c.moveTo(s * nx, ny); c.lineTo(s * nx + Math.cos(a) * 1.05, ny + Math.sin(a) * 0.47); } c.stroke();
+          nozzle(c, s * nx, ny + 8.4, 1.1, 0.5, ['#ffe8c0', '#ff9a30', '#d03010']);
+        }
+      }
+      sym(c, [0, -11.2, 1.3, -10, 2.5, -7, 3.2, -2, 3.2, 6, 2.6, 9.6, 1.5, 12.4, 0, 12.4]); paint(c, LG(c, -3.4, 0, 3.4, 0, M));
+      sym(c, [0, -11.2, 0.8, -10.4, 1.2, -9.2, 0, -9.2]); paint(c, metal(DK)[1], null);                                           // weather radome
+      ell(c, 0, -7.6, 1.5, 1.2); paint(c, '#14161e', '#06080e'); glass(c, 0, -7.6, 1.2, 0.9, '#3cbcfc');                         // flight deck
+      lines(c, [[-0.2, -8.5, -0.2, -6.7], [0.9, -8.2, 0.9, -7]], '#0c0e16', 0.1);
+      rr(c, -1.2, 8.8, 2.4, 3.0, 0.3); box(c, [-1.2, 8.8, 1.2, 8.8, 1.2, 11.8, -1.2, 11.8, -1.2, 8.8], '#2a2830', 0.12);          // aft cargo ramp
+      lines(c, [[-3.0, -5.6, 3.0, -5.6], [-3.1, 5.6, 3.1, 5.6]], DK, 0.12);
+      for (const y of [-4.7, 0.4]) { // dorsal rack: 2 cargo containers with tie-down straps + clamps
+        rr(c, -2.5, y, 5.0, 4.6, 0.5); paint(c, LG(c, 0, y, 0, y + 4.6, ['#ffd890', '#fc9838', '#a85010']), '#3a1c04');
+        lines(c, [[-2.5, y + 1.5, 2.5, y + 1.5], [-2.5, y + 3.1, 2.5, y + 3.1], [0, y + 0.2, 0, y + 4.4]], '#6c3008', 0.12);
+        rr(c, -0.5, y + 1.8, 1.0, 1.0, 0.3); paint(c, '#fcd800', '#6c3008');
+        for (const sx of [-1, 1]) { rr(c, sx * 2.9 - 0.3, y + 0.4, 0.6, 0.9, 0.2); paint(c, '#2a2830', null); rr(c, sx * 2.9 - 0.3, y + 3.3, 0.6, 0.9, 0.2); paint(c, '#2a2830', null); }
+      }
+      for (const s of [-1, 1]) { rr(c, s * 0.5 - 0.22, -13.0, 0.44, 3.6, 0.2); paint(c, '#1c1c24', '#06060a'); }                          // chin turret barrels
+      ell(c, 0, -9.6, 1.0, 0.8); paint(c, RG(c, 0, -9.6, 1.0, ['#8a8a98', '#3c3c48', '#14141a']), '#06060a');
+      ell(c, -11.6, 4.2, 0.28, 0.28); paint(c, '#ff3030', null); ell(c, 11.6, 4.2, 0.28, 0.28); paint(c, '#40ff70', null);
+      rivets(c, [-2.4, -9, 2.4, -9, -2.7, 7, 2.7, 7, -7, 1, 7, 1]);
+    });
+  }),
+  carrierS: () => artCanvas(26, 13, c => {
+    const M = metal('#b4b0ac'), DK = '#6c6870'; c.scale(-1, 1);
+    poly(c, [-9.6, -1.6, -11.0, -6.6, -13.0, -6.6, -12.6, -1.4]); paint(c, LG(c, 0, -6.6, 0, -1.4, M));                                     // fin
+    rr(c, -13.6, -7.2, 5.0, 0.9, 0.3); paint(c, LG(c, 0, -7.2, 0, -6.3, M));                                                                 // T-tailplane
+    c.beginPath(); c.moveTo(11.6, 0.9); c.quadraticCurveTo(10.2, -2.6, 6.6, -3.0); c.lineTo(-6, -2.8); c.lineTo(-13.4, -1.8); c.lineTo(-13.4, -0.4);
+    c.lineTo(-8.6, 2.8); c.lineTo(6.4, 2.8); c.closePath(); paint(c, LG(c, 0, -3, 0, 3, M));
+    for (const [x, w] of [[-8.4, 6.0], [-1.4, 6.0]]) { rr(c, x, -5.9, w, 3.2, 0.5); paint(c, LG(c, 0, -5.9, 0, -2.7, ['#ffd890', '#fc9838', '#a85010']), '#3a1c04'); lines(c, [[x + w / 2, -5.8, x + w / 2, -2.8]], '#6c3008', 0.12); rr(c, x + w / 2 - 0.5, -4.8, 1.0, 1.0, 0.3); paint(c, '#fcd800', null); }
+    poly(c, [-4.0, 0.0, 4.4, 0.0, 3.6, 1.0, -4.4, 1.0]); paint(c, LG(c, 0, 0, 0, 1, metal(DK)));                                             // wing root
+    rr(c, 0.6, 1.9, 0.9, 1.2, 0.3); paint(c, '#3a3a46', null); rr(c, -5.4, 1.9, 0.9, 1.2, 0.3); paint(c, '#3a3a46', null);
+    for (const x of [-5.6, 0.4]) { rr(c, x - 0.2, 2.6, 6.6, 3.0, 1.4); paint(c, LG(c, 0, 2.6, 0, 5.6, metal(DK, 1.1))); ell(c, x + 6.5, 4.1, 0.7, 1.5); paint(c, LG(c, 0, 2.6, 0, 5.6, ['#f4f4f8', '#9a9aa6']), '#10101a'); ell(c, x + 6.5, 4.1, 0.45, 1.15); paint(c, '#08080e', null); nozzleSide(c, x - 1.0, 4.1, 2.2, 1.2, ['#ffe8c0', '#ff9a30', '#d03010']); }
+    c.beginPath(); c.moveTo(10.2, -0.4); c.quadraticCurveTo(9.4, -2.4, 7.2, -2.7); c.lineTo(7.2, -0.4); c.closePath(); paint(c, LG(c, 0, -2.7, 0, -0.4, ['#a8e8ff', '#3cbcfc', '#184070']));
+    rr(c, 11.0, 0.3, 2.4, 0.5, 0.2); paint(c, '#1c1c24', '#06060a');
+    lines(c, [[-10, -1.4, 10, -1.4]], DK, 0.1); rivets(c, [-12, -1.2, 5, -1.9]);
+  })
+});
+
 Object.assign(ART, HD2);
+
+// ---- bosses: weapons and propulsion that look like they work ------------------------------------------------
+// twin-barrel armoured turret (heavy gun or coil railgun); p.ang = aim direction, 0 = +x
+function bossTurret(c, x, y, p, pal) {
+  const r = p.r;
+  if (!p.alive) {
+    ell(c, x, y, r, r); BK(c, RG(c, x, y, r, ['#4a4440', '#1a181c', '#0a0a0e']), '#000', 0.6);
+    c.strokeStyle = '#0a0a0e'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(x - r * 0.6, y - r * 0.2); c.lineTo(x + r * 0.3, y + r * 0.5); c.stroke();   // torn barrel stump
+    if ((G.t >> 3) & 1) glow(c, x + 1, y, 6, '#ff8a20', 0.7);
+    return;
+  }
+  ell(c, x, y, r + 1, r + 1); BK(c, LG(c, x - r, y - r, x + r, y + r, ['#a4aec4', '#3c4560', '#121624']), '#04060c', 0.7);        // barbette ring
+  c.strokeStyle = 'rgba(0,0,0,0.5)'; c.lineWidth = 0.4; c.beginPath(); for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283; c.moveTo(x + Math.cos(a) * (r - 0.8), y + Math.sin(a) * (r - 0.8)); c.lineTo(x + Math.cos(a) * (r + 0.8), y + Math.sin(a) * (r + 0.8)); } c.stroke();
+  c.save(); c.translate(x, y); c.rotate(p.ang);
+  for (const sy of [-1, 1]) { // twin barrels: breech sleeve, long tube, muzzle brake (coils on the railgun)
+    rr(c, 1, sy * r * 0.34 - 1.5, r * 0.9, 3.0, 1.0); BK(c, LG(c, 0, sy * r * 0.34 - 1.5, 0, sy * r * 0.34 + 1.5, [pal.bh, pal.b, '#10121a']), '#04060c', 0.4);
+    rr(c, r * 0.8, sy * r * 0.34 - 0.95, r + 6.5, 1.9, 0.7); BK(c, LG(c, 0, sy * r * 0.34 - 0.95, 0, sy * r * 0.34 + 0.95, [pal.bh, pal.b, '#10121a']), '#04060c', 0.35);
+    rr(c, r * 1.85 + 5.0, sy * r * 0.34 - 1.5, 2.2, 3.0, 0.5); BK(c, '#20222e', '#04060c', 0.35);
+    c.fillStyle = '#04060c'; c.fillRect(r * 1.85 + 5.5, sy * r * 0.34 - 0.5, 1.2, 1.0);
+    if (pal.coil) for (let k = 0; k < 4; k++) { rr(c, r * 1.1 + k * 2.4, sy * r * 0.34 - 1.5, 0.7, 3.0, 0.3); BK(c, pal.coil, null); if (D3()) glow(c, r * 1.1 + k * 2.4 + 0.35, sy * r * 0.34, 3, pal.coil, 0.35); }
+  }
+  c.beginPath(); c.moveTo(-r * 0.72, -r * 0.72); c.lineTo(r * 0.45, -r * 0.82); c.lineTo(r * 0.9, -r * 0.42); c.lineTo(r * 0.9, r * 0.42); c.lineTo(r * 0.45, r * 0.82); c.lineTo(-r * 0.72, r * 0.72); c.closePath();
+  BK(c, LG(c, 0, -r, 0, r, [pal.hi, pal.dome, pal.ring]), '#04060c', 0.7);                                                         // armoured gun house
+  rr(c, -r * 0.3, -r * 0.3, r * 0.5, r * 0.6, 0.6); BK(c, '#10121c', '#04060c', 0.4);                                               // rangefinder hood
+  lines(c, [[-r * 0.5, -r * 0.5, r * 0.5, -r * 0.55], [-r * 0.5, r * 0.5, r * 0.5, r * 0.55]], '#10121c', 0.2);
+  c.restore();
+  hilite(c, x - r * 0.3, y - r * 0.35, r * 0.36, r * 0.25, 0.55);
+}
+function leviBody() {
+  return artCanvas(112, 100, c => {
+    sym(c, [0, -40, 44, -40, 52, -31, 52, 14, 42, 32, 20, 41, 0, 45]); BK(c, LG(c, -52, 0, 52, 0, ['#2c3550', '#6c7a98', '#6c7a98', '#2c3550']), '#06080e', 1.1);
+    for (const s of [-1, 1]) for (let y = -28; y < 10; y += 4.4) { rr(c, s * 49.4 - 1.5, y, 3, 1.5, 0.4); BK(c, '#0a0e1c', null); }   // radiator / exhaust louvres in the armour belt
+    const deck = [0, -36, 40, -36, 47, -28, 47, 12, 38, 29, 18, 37, 0, 41];
+    sym(c, deck); BK(c, LG(c, 0, -36, 0, 41, ['#b4c0d8', '#8794b2', '#5e6c88']), '#222a40', 0.6);
+    c.save(); sym(c, deck); c.clip();
+    c.strokeStyle = 'rgba(20,28,50,0.45)'; c.lineWidth = 0.35; c.beginPath();
+    for (let y = -30; y < 42; y += 7) { c.moveTo(-50, y); c.lineTo(50, y); }
+    for (const x of [-32, 32]) { c.moveTo(x, -38); c.lineTo(x, 42); }
+    c.stroke();
+    c.strokeStyle = 'rgba(255,255,255,0.2)'; c.beginPath(); for (let y = -29.5; y < 42; y += 7) { c.moveTo(-50, y); c.lineTo(50, y); } c.stroke();
+    c.restore();
+    rr(c, -9, -38, 18, 60, 3); BK(c, LG(c, -9, 0, 9, 0, ['#566480', '#e4ebf8', '#566480']), '#1c2338', 0.7);
+    rr(c, -13, -32, 26, 18, 3); BK(c, LG(c, 0, -32, 0, -14, ['#8c98b4', '#4a5674', '#2a3248']), '#0c1020', 0.8);
+    rr(c, -10.5, -29, 21, 5, 1); BK(c, '#0c1428', null);
+    lines(c, [[-9, -14, -9, -10], [9, -14, 9, -10]], '#1c2338', 0.5);
+    ell(c, 0, -5, 5, 5); BK(c, RG(c, 0, -5, 5, ['#ffffff', '#b8c4dc', '#5a6884']), '#1c2338', 0.6); hilite(c, -1.5, -6.5, 2, 1.4, 0.8);
+    c.strokeStyle = '#c8d2e8'; c.lineWidth = 0.35; c.beginPath(); c.moveTo(-5, -5); c.lineTo(5, -5); c.moveTo(0, -10); c.lineTo(0, 0); c.stroke();   // radar sweep struts
+    for (const s of [-1, 1]) { // VLS banks: 3 x 3 launch cells with hinged hatches
+      rr(c, s * 23 - 8, -36, 16, 16, 1.2); BK(c, '#1c2438', '#06080e', 0.7);
+      for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) { const cx0 = s * 23 - 6.2 + i * 4.6, cy0 = -34.2 + j * 4.6; rr(c, cx0, cy0, 3.6, 3.6, 0.5); BK(c, LG(c, 0, cy0, 0, cy0 + 3.6, ['#7a86a2', '#3a4460']), '#080a14', 0.35); lines(c, [[cx0 + 0.4, cy0 + 1.8, cx0 + 3.2, cy0 + 1.8]], '#10162a', 0.2); }
+    }
+    for (const s of [-1, 1]) { // CIWS gatlings (bow + stern corners) and twin flak mounts
+      for (const [gx, gy] of [[s * 41, -31], [s * 41, 25]]) {
+        ell(c, gx, gy, 3.1, 3.1); BK(c, RG(c, gx, gy, 3.1, ['#9aa4ba', '#3c4560', '#141826']), '#04060c', 0.6);
+        for (let k = 0; k < 3; k++) { rr(c, gx - 1.2 + k * 0.85, gy + 1, 0.55, 5.2, 0.2); BK(c, '#1c2030', null); }
+        rr(c, gx - 1.5, gy - 1.6, 3, 2.2, 0.6); BK(c, '#c8d0e0', '#04060c', 0.3);
+      }
+      for (const j of [-18, 2, 36]) { rr(c, s * 46 - 3.4, j, 6.8, 5.2, 1.0); BK(c, LG(c, 0, j, 0, j + 5.2, ['#7a86a2', '#2c344c']), '#080a12', 0.5); for (const b of [-1.3, 1.3]) { rr(c, s * 46 + b - 0.4, j + 4.4, 0.8, 4.6, 0.3); BK(c, '#14161e', null); } ell(c, s * 46, j + 2, 1.0, 1.0); BK(c, '#ff3820', null); }
+    }
+    for (const s of [-1, 1]) { ell(c, s * 34, 4, 12.5, 12.5); BK(c, RG(c, s * 34, 4, 12.5, ['#3a4258', '#161a28']), '#06080e', 0.8); }
+    ell(c, 0, 22, 12.5, 12.5); BK(c, RG(c, 0, 22, 12.5, ['#3a4258', '#161a28']), '#06080e', 0.8);
+    for (const s of [-1, 1]) { rr(c, s * 3.6 - 1, 33, 2, 14, 0.8); BK(c, LG(c, s * 3.6 - 1, 0, s * 3.6 + 1, 0, ['#8a96b0', '#3a4460', '#12161e']), '#04060c', 0.4); rr(c, s * 3.6 - 1.5, 46, 3, 1.6, 0.5); BK(c, '#20222e', '#04060c', 0.3); }   // fixed bow chasers
+    poly(c, [-8, 30, 0, 36, 8, 30, 8, 32.5, 0, 38.5, -8, 32.5]); BK(c, '#d82800', null);
+    for (const x of [-26, 0, 26]) { // main engines: nacelle block + large afterburner nozzle
+      rr(c, x - 8.4, -47.5, 16.8, 9, 2); BK(c, LG(c, x - 8.4, 0, x + 8.4, 0, ['#8a96b0', '#3c4660', '#12161e']), '#06080e', 0.8);
+      lines(c, [[x - 8, -43.8, x + 8, -43.8]], '#0a0e1c', 0.3);
+      nozzle(c, x, -46.8, 6, 2.2, ['#ffffff', '#ffc050', '#ff5010']);
+    }
+    rivets(c, [-46, -30, 46, -30, -46, 8, 46, 8, -34, 33, 34, 33]);
+  });
+}
+function hiveBody() {
+  return artCanvas(130, 118, c => {
+    const body = (rx, ry) => { c.beginPath(); for (let i = 0; i <= 56; i++) { const a = i / 56 * Math.PI * 2, f = 1 + 0.045 * Math.sin(a * 6) + 0.03 * Math.cos(a * 9); const px = Math.cos(a) * rx * f, py = Math.sin(a) * ry * f; i ? c.lineTo(px, py) : c.moveTo(px, py); } c.closePath(); };
+    for (let k = -2; k <= 2; k++) { const x = k * 10, y = -42 + Math.abs(k) * 2.4; poly(c, [x - 3.4, y, x, y - 12 + Math.abs(k) * 1.6, x + 3.4, y]); BK(c, LG(c, x - 3.4, 0, x + 3.4, 0, ['#fff4d8', '#d8bc84', '#7c5a30']), '#2a1808', 0.6); }
+    body(58, 44); BK(c, RG(c, 0, 0, 62, ['#f08cf0', '#b030b8', '#6a1070', '#26002c'], -0.15, -0.5), '#12001a', 1.1);
+    c.save(); body(58, 44); c.clip();
+    for (let i = 0; i < 6; i++) { const y = -34 + i * 12.5; c.strokeStyle = 'rgba(28,0,40,0.75)'; c.lineWidth = 1.3; c.beginPath(); c.moveTo(-60, y); c.quadraticCurveTo(0, y + 11, 60, y); c.stroke(); c.strokeStyle = 'rgba(255,170,255,0.32)'; c.lineWidth = 0.6; c.beginPath(); c.moveTo(-60, y - 1.6); c.quadraticCurveTo(0, y + 9.4, 60, y - 1.6); c.stroke(); }
+    c.restore();
+    sym(c, [0, -44, 5, -34, 7, 0, 5, 30, 0, 36]); BK(c, LG(c, -7, 0, 7, 0, ['#5c0a62', '#f6a0f6', '#5c0a62']), '#1c0024', 0.7);
+    c.strokeStyle = 'rgba(255,160,240,0.5)'; c.lineWidth = 0.55; c.lineCap = 'round';
+    for (const s of [-1, 1]) for (const v of [[5, -30, 22, -22, 30, -6], [6, -4, 22, 2, 36, 12], [5, 20, 24, 30, 42, 24]]) { c.beginPath(); c.moveTo(s * v[0], v[1]); c.quadraticCurveTo(s * v[2], v[3], s * v[4], v[5]); c.stroke(); }
+    for (const [x, y, r] of [[-45, 14, 4.2], [44, 10, 4.8], [-26, 34, 3.6], [0, -38, 3]]) { ell(c, x, y, r, r); BK(c, RG(c, x, y, r, ['#ffd0ff', '#d040d8', '#580a64']), '#18001e', 0.5); hilite(c, x - r * 0.3, y - r * 0.35, r * 0.4, r * 0.3, 0.8); }
+    for (const s of [-1, 1]) { // acid-spitter organs: muscular barrel with sphincter rings, venom sac, glowing nozzle
+      c.save(); c.translate(s * 21, -26); c.rotate(s * 0.28);
+      rr(c, -3.0, -17, 6, 17, 2.6); BK(c, LG(c, -3, 0, 3, 0, ['#4a0a50', '#e060e8', '#4a0a50']), '#14001a', 0.8);
+      for (let k = 0; k < 4; k++) { c.strokeStyle = 'rgba(20,0,30,0.7)'; c.lineWidth = 0.7; c.beginPath(); c.moveTo(-3, -3.6 - k * 3.4); c.lineTo(3, -3.6 - k * 3.4); c.stroke(); }
+      ell(c, 0, -17.2, 3.2, 1.7); BK(c, RG(c, 0, -17.2, 3.2, ['#f4ff90', '#98e028', '#2a6a0c']), '#14001a', 0.5); if (D3()) glow(c, 0, -17.2, 8, '#a8ff30', 0.55);
+      ell(c, 0, 1.2, 5.2, 4.8); BK(c, RG(c, 0, 1.2, 5.2, ['#e8ffa0', '#78c020', '#245a0c']), '#14001a', 0.7); hilite(c, -1.6, -0.6, 1.8, 1.2, 0.8);
+      c.restore();
+    }
+    for (const s of [-1, 1]) { // serrated mandibles flanking the maw
+      c.beginPath(); c.moveTo(s * 11, 30); c.quadraticCurveTo(s * 25, 36, s * 20, 52); c.quadraticCurveTo(s * 18, 44, s * 12, 40); c.closePath();
+      BK(c, LG(c, s * 10, 0, s * 24, 0, ['#fff4d8', '#d8bc84', '#6a4a24']), '#2a1808', 0.8);
+      for (let k = 0; k < 4; k++) { const t = 0.2 + k * 0.2, px = s * (11 + 9 * t), py = 36 + 14 * t; poly(c, [px, py, px - s * 3.4, py + 1.4, px - s * 0.6, py + 3.2]); BK(c, '#fff4d8', '#2a1808', 0.3); }
+    }
+    for (const s of [-1, 1]) { ell(c, s * 36, -2, 13.5, 13.5); BK(c, RG(c, s * 36, -2, 13.5, ['#c050c8', '#561060', '#1c0024']), '#10001a', 0.9); }
+    ell(c, 0, 26, 17, 11); BK(c, RG(c, 0, 26, 17, ['#d058d8', '#6a1272', '#22002a']), '#10001a', 0.9);
+  });
+}
+function citBody() {
+  return artCanvas(136, 104, c => {
+    for (const x of [-30, -10, 10, 30]) { // main thruster banks along the stern
+      rr(c, x - 6, -50, 12, 8, 1.6); BK(c, LG(c, x - 6, 0, x + 6, 0, ['#8a96b0', '#3c4660', '#12161e']), '#06080e', 0.8);
+      lines(c, [[x - 5.6, -46, x + 5.6, -46]], '#0a0e1c', 0.3); nozzle(c, x, -49.6, 4.8, 2.0, ['#ffffff', '#58c8ff', '#1858e8']);
+    }
+    sym(c, [0, -42, 39, -42, 64, 0, 39, 42, 0, 42]); BK(c, LG(c, -64, 0, 64, 0, ['#2a3248', '#6a789a', '#98a6c4', '#6a789a', '#2a3248']), '#060810', 1.2);
+    const deck = [0, -37, 35, -37, 57, 0, 35, 37, 0, 37];
+    sym(c, deck); BK(c, LG(c, 0, -37, 0, 37, ['#b0bcd6', '#8794b2', '#66738e']), '#1e263c', 0.6);
+    c.save(); sym(c, deck); c.clip();
+    c.strokeStyle = 'rgba(18,26,48,0.45)'; c.lineWidth = 0.35; c.beginPath();
+    for (let y = -34; y < 40; y += 7) { c.moveTo(-60, y); c.lineTo(60, y); }
+    for (const x of [-48, -36, 36, 48]) { c.moveTo(x, -40); c.lineTo(x, 40); }
+    c.stroke(); c.restore();
+    c.save(); c.setLineDash([3, 2.5]); c.strokeStyle = '#fcd800'; c.lineWidth = 1.3;
+    for (const s of [-1, 1]) for (const e of [[64, 0, 39, 42], [64, 0, 39, -42]]) { c.beginPath(); c.moveTo(s * (e[0] - 3.2), e[1] * 0.93); c.lineTo(s * (e[2] - 1.5), e[3] * 0.93); c.stroke(); }
+    c.restore();
+    rr(c, -30, -34, 60, 66, 5); BK(c, LG(c, -30, 0, 30, 0, ['#1c2238', '#46527a', '#1c2238']), '#080a14', 0.9);
+    rr(c, -26, -31, 52, 5.5, 1.5); BK(c, '#0a1030', null);
+    for (let k = 0; k < 6; k++) { rr(c, -25 + k * 8.7, -30, 6.2, 3.4, 0.8); BK(c, LG(c, 0, -30, 0, -26.6, ['#bdf0ff', '#2c90ff']), null); if (D3()) glow(c, -22 + k * 8.7, -28.3, 5, '#38a8ff', 0.5); }
+    ell(c, 0, 10, 16.5, 16.5); BK(c, RG(c, 0, 10, 16.5, ['#3c4668', '#12182c']), '#04060c', 0.9);
+    for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283; ell(c, Math.cos(a) * 14.4, 10 + Math.sin(a) * 14.4, 0.8, 0.8); BK(c, '#8a96b4', null); }
+    // docking bay with launch rails, hazard frame and bay lights
+    rr(c, -14, 26, 28, 9, 1.4); BK(c, '#06080e', '#fcd800', 0.9); for (const x of [-9, -3, 3, 9]) { rr(c, x - 0.4, 27, 0.8, 7, 0.2); BK(c, '#46527a', null); }
+    for (const x of [-12.4, 12.4]) { ell(c, x, 30.5, 0.7, 0.7); BK(c, '#38d868', null); }
+    for (const s of [-1, 1]) {
+      ell(c, s * 44, 18, 12.5, 12.5); BK(c, RG(c, s * 44, 18, 12.5, ['#3a4668', '#10162a']), '#04060c', 0.9);
+      rr(c, s * 22 - 9.5, -25.5, 19, 19, 2); BK(c, LG(c, 0, -25, 0, -6, ['#4a5678', '#161c30']), '#04060c', 0.9);
+      // shield-projector dish: concentric reflector rings + emitter tip
+      ell(c, s * 42, -27, 6.6, 6.6); BK(c, RG(c, s * 42, -27, 6.6, ['#c8d2e8', '#6a789a', '#2a3248']), '#060810', 0.7);
+      ell(c, s * 42, -27, 4.2, 4.2); BK(c, RG(c, s * 42, -27, 4.2, ['#1a2240', '#46527a']), null); ell(c, s * 42, -27, 1.6, 1.6); BK(c, RG(c, s * 42, -27, 1.6, ['#ffffff', '#58d8ff', '#1858e8']), null); if (D3()) glow(c, s * 42, -27, 7, '#58d8ff', 0.5);
+      for (const [gx, gy] of [[s * 54, -10], [s * 54, 12]]) { // point-defence twin guns
+        ell(c, gx, gy, 3, 3); BK(c, RG(c, gx, gy, 3, ['#9aa4ba', '#3c4560', '#141826']), '#04060c', 0.5); for (const b of [-0.8, 0.8]) { rr(c, gx + b - 0.35, gy + 1, 0.7, 4.8, 0.2); BK(c, '#14161e', null); }
+      }
+      c.strokeStyle = '#c8d2e8'; c.lineWidth = 0.9; c.beginPath(); c.moveTo(s * 50, -20); c.lineTo(s * 58, -44); c.stroke(); ell(c, s * 58, -44.4, 1.1, 1.1); BK(c, '#ff4020', null);
+      rr(c, s * 62 - 2.6, -3.4, 5.2, 6.8, 1.2); BK(c, '#3a2c08', '#06080e', 0.5);
+    }
+    rivets(c, [-56, -10, 56, -10, -56, 10, 56, 10, -26, 36, 26, 36, -26, -38, 26, -38]);
+  });
+}

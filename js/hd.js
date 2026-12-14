@@ -817,92 +817,10 @@ function skySeaHD(c, sc, t) {
 // Static hull = cached vector art; moving parts (turrets, eyes, mouth, cores, legs) are drawn live on top.
 const BK = (c, fill, out = '#0a060c', lw = 0.7) => { c.fillStyle = fill; c.fill(); if (out) { c.strokeStyle = out; c.lineWidth = lw; c.stroke(); } };
 const BOSSART = {};
-function leviBody() {
-  return artCanvas(112, 96, c => {
-    sym(c, [0, -40, 44, -40, 52, -31, 52, 14, 42, 32, 20, 41, 0, 45]); BK(c, LG(c, -52, 0, 52, 0, ['#2c3550', '#6c7a98', '#6c7a98', '#2c3550']), '#06080e', 1.1);
-    const deck = [0, -36, 40, -36, 47, -28, 47, 12, 38, 29, 18, 37, 0, 41];
-    sym(c, deck); BK(c, LG(c, 0, -36, 0, 41, ['#b4c0d8', '#8794b2', '#5e6c88']), '#222a40', 0.6);
-    c.save(); sym(c, deck); c.clip();
-    c.strokeStyle = 'rgba(20,28,50,0.45)'; c.lineWidth = 0.35; c.beginPath();
-    for (let y = -30; y < 42; y += 7) { c.moveTo(-50, y); c.lineTo(50, y); }
-    for (const x of [-32, -16, 16, 32]) { c.moveTo(x, -38); c.lineTo(x, 42); }
-    c.stroke();
-    c.strokeStyle = 'rgba(255,255,255,0.22)'; c.beginPath(); for (let y = -29.5; y < 42; y += 7) { c.moveTo(-50, y); c.lineTo(50, y); } c.stroke();
-    c.restore();
-    rr(c, -9, -38, 18, 60, 3); BK(c, LG(c, -9, 0, 9, 0, ['#566480', '#e4ebf8', '#566480']), '#1c2338', 0.7);
-    rr(c, -13, -32, 26, 18, 3); BK(c, LG(c, 0, -32, 0, -14, ['#8c98b4', '#4a5674', '#2a3248']), '#0c1020', 0.8);
-    rr(c, -10.5, -29, 21, 5, 1); BK(c, '#0c1428', null);
-    ell(c, 0, -5, 5, 5); BK(c, RG(c, 0, -5, 5, ['#ffffff', '#b8c4dc', '#5a6884']), '#1c2338', 0.6); hilite(c, -1.5, -6.5, 2, 1.4, 0.8);
-    for (const j of [-24, -8, 28]) for (const s of [-1, 1]) { rr(c, s * 44 - 3.5, j, 7, 6, 1.2); BK(c, LG(c, 0, j, 0, j + 6, ['#7a86a2', '#2c344c']), '#080a12', 0.5); ell(c, s * 44, j + 3, 1.1, 1.1); BK(c, '#ff3820', null); }
-    for (const s of [-1, 1]) { ell(c, s * 34, 4, 12.5, 12.5); BK(c, RG(c, s * 34, 4, 12.5, ['#3a4258', '#161a28']), '#06080e', 0.8); }
-    ell(c, 0, 22, 12.5, 12.5); BK(c, RG(c, 0, 22, 12.5, ['#3a4258', '#161a28']), '#06080e', 0.8);
-    poly(c, [-8, 31, 0, 37, 8, 31, 8, 33.5, 0, 39.5, -8, 33.5]); BK(c, '#d82800', null);
-    for (const x of [-24, 0, 24]) { rr(c, x - 5, -44.5, 10, 5, 1.2); BK(c, '#1c2030', '#06080e', 0.6); ell(c, x, -43.5, 3.4, 1.4); BK(c, RG(c, x, -43.5, 3.4, ['#ffffff', '#ffc040', '#ff5010']), null); if (D3()) glow(c, x, -45, 7, '#ff9030', 0.7); }
-    rivets(c, [-46, -30, 46, -30, -46, 8, 46, 8, -34, 33, 34, 33, -18, -34, 18, -34]);
-  });
-}
-function hiveBody() {
-  return artCanvas(130, 112, c => {
-    for (let k = -2; k <= 2; k++) { const x = k * 10, y = -42 + Math.abs(k) * 2.4; poly(c, [x - 3.4, y, x, y - 12 + Math.abs(k) * 1.6, x + 3.4, y]); BK(c, LG(c, x - 3.4, 0, x + 3.4, 0, ['#fff4d8', '#d8bc84', '#7c5a30']), '#2a1808', 0.6); }
-    const body = (rx, ry) => { c.beginPath(); for (let i = 0; i <= 56; i++) { const a = i / 56 * Math.PI * 2, f = 1 + 0.045 * Math.sin(a * 6) + 0.03 * Math.cos(a * 9); const px = Math.cos(a) * rx * f, py = Math.sin(a) * ry * f; i ? c.lineTo(px, py) : c.moveTo(px, py); } c.closePath(); };
-    body(58, 44); BK(c, RG(c, 0, 0, 62, ['#f08cf0', '#b030b8', '#6a1070', '#26002c'], -0.15, -0.5), '#12001a', 1.1);
-    c.save(); body(58, 44); c.clip();
-    for (let i = 0; i < 6; i++) { const y = -34 + i * 12.5; c.strokeStyle = 'rgba(28,0,40,0.75)'; c.lineWidth = 1.3; c.beginPath(); c.moveTo(-60, y); c.quadraticCurveTo(0, y + 11, 60, y); c.stroke(); c.strokeStyle = 'rgba(255,170,255,0.32)'; c.lineWidth = 0.6; c.beginPath(); c.moveTo(-60, y - 1.6); c.quadraticCurveTo(0, y + 9.4, 60, y - 1.6); c.stroke(); }
-    c.restore();
-    sym(c, [0, -44, 5, -34, 7, 0, 5, 30, 0, 36]); BK(c, LG(c, -7, 0, 7, 0, ['#5c0a62', '#f6a0f6', '#5c0a62']), '#1c0024', 0.7);
-    c.strokeStyle = 'rgba(255,160,240,0.5)'; c.lineWidth = 0.55; c.lineCap = 'round';
-    for (const s of [-1, 1]) for (const v of [[5, -30, 22, -22, 30, -6], [6, -4, 22, 2, 36, 12], [5, 20, 24, 30, 42, 24]]) { c.beginPath(); c.moveTo(s * v[0], v[1]); c.quadraticCurveTo(s * v[2], v[3], s * v[4], v[5]); c.stroke(); }
-    for (const [x, y, r] of [[-27, -26, 4.6], [27, -28, 4], [-45, 14, 4.2], [44, 10, 4.8], [-26, 34, 3.6], [-14, -36, 3], [16, -37, 3.2]]) { ell(c, x, y, r, r); BK(c, RG(c, x, y, r, ['#ffd0ff', '#d040d8', '#580a64']), '#18001e', 0.5); hilite(c, x - r * 0.3, y - r * 0.35, r * 0.4, r * 0.3, 0.8); }
-    for (const s of [-1, 1]) { ell(c, s * 36, -2, 13.5, 13.5); BK(c, RG(c, s * 36, -2, 13.5, ['#c050c8', '#561060', '#1c0024']), '#10001a', 0.9); }
-    ell(c, 0, 26, 17, 11); BK(c, RG(c, 0, 26, 17, ['#d058d8', '#6a1272', '#22002a']), '#10001a', 0.9);
-  });
-}
-function citBody() {
-  return artCanvas(132, 96, c => {
-    sym(c, [0, -42, 39, -42, 64, 0, 39, 42, 0, 42]); BK(c, LG(c, -64, 0, 64, 0, ['#2a3248', '#6a789a', '#98a6c4', '#6a789a', '#2a3248']), '#060810', 1.2);
-    const deck = [0, -37, 35, -37, 57, 0, 35, 37, 0, 37];
-    sym(c, deck); BK(c, LG(c, 0, -37, 0, 37, ['#b0bcd6', '#8794b2', '#66738e']), '#1e263c', 0.6);
-    c.save(); sym(c, deck); c.clip();
-    c.strokeStyle = 'rgba(18,26,48,0.45)'; c.lineWidth = 0.35; c.beginPath();
-    for (let y = -34; y < 40; y += 7) { c.moveTo(-60, y); c.lineTo(60, y); }
-    for (const x of [-48, -36, 36, 48]) { c.moveTo(x, -40); c.lineTo(x, 40); }
-    c.stroke(); c.restore();
-    c.save(); c.setLineDash([3, 2.5]); c.strokeStyle = '#fcd800'; c.lineWidth = 1.3;
-    for (const s of [-1, 1]) for (const e of [[64, 0, 39, 42], [64, 0, 39, -42]]) { c.beginPath(); c.moveTo(s * (e[0] - 3.2), e[1] * 0.93); c.lineTo(s * (e[2] - 1.5), e[3] * 0.93); c.stroke(); }
-    c.restore();
-    rr(c, -30, -34, 60, 66, 5); BK(c, LG(c, -30, 0, 30, 0, ['#1c2238', '#46527a', '#1c2238']), '#080a14', 0.9);
-    rr(c, -26, -31, 52, 5.5, 1.5); BK(c, '#0a1030', null);
-    for (let k = 0; k < 6; k++) { rr(c, -25 + k * 8.7, -30, 6.2, 3.4, 0.8); BK(c, LG(c, 0, -30, 0, -26.6, ['#bdf0ff', '#2c90ff']), null); if (D3()) glow(c, -22 + k * 8.7, -28.3, 5, '#38a8ff', 0.5); }
-    ell(c, 0, 10, 16.5, 16.5); BK(c, RG(c, 0, 10, 16.5, ['#3c4668', '#12182c']), '#04060c', 0.9);
-    for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283; ell(c, Math.cos(a) * 14.4, 10 + Math.sin(a) * 14.4, 0.8, 0.8); BK(c, '#8a96b4', null); }
-    for (const s of [-1, 1]) {
-      ell(c, s * 44, 18, 12.5, 12.5); BK(c, RG(c, s * 44, 18, 12.5, ['#3a4668', '#10162a']), '#04060c', 0.9);
-      rr(c, s * 22 - 9.5, -25.5, 19, 19, 2); BK(c, LG(c, 0, -25, 0, -6, ['#4a5678', '#161c30']), '#04060c', 0.9);
-      c.strokeStyle = '#c8d2e8'; c.lineWidth = 0.9; c.beginPath(); c.moveTo(s * 50, -20); c.lineTo(s * 58, -44); c.stroke(); ell(c, s * 58, -44.4, 1.1, 1.1); BK(c, '#ff4020', null);
-      rr(c, s * 60 - 2.6, -3.4, 5.2, 6.8, 1.2); BK(c, '#3a2c08', '#06080e', 0.5);
-    }
-    rivets(c, [-56, -10, 56, -10, -56, 10, 56, 10, -26, 36, 26, 36, -26, -38, 26, -38]);
-  });
-}
 function bossBody(kind) {
   const key = kind + ':' + GFX; let a = BOSSART[key];
   if (!a) { a = BOSSART[key] = [leviBody, hiveBody, citBody][kind](); a.shadow = tintImg(a.img, '#0c0a14'); }
   return a;
-}
-function bossTurret(c, x, y, p, pal) {
-  const r = p.r;
-  if (!p.alive) {
-    ell(c, x, y, r, r); BK(c, RG(c, x, y, r, ['#4a4440', '#1a181c', '#0a0a0e']), '#000', 0.6);
-    if ((G.t >> 3) & 1) { glow(c, x + 1, y, 6, '#ff8a20', 0.7); } return;
-  }
-  ell(c, x, y, r + 0.8, r + 0.8); BK(c, LG(c, x - r, y - r, x + r, y + r, ['#9aa4ba', '#3c4560', '#141826']), '#04060c', 0.7);
-  c.save(); c.translate(x, y); c.rotate(p.ang);
-  rr(c, 1, -1.8, r + 6.5, 3.6, 1.4); BK(c, LG(c, 0, -1.8, 0, 1.8, [pal.bh, pal.b, '#14161e']), '#04060c', 0.5);
-  rr(c, r + 4.4, -2.5, 2.8, 5, 0.9); BK(c, '#1c2030', '#04060c', 0.4);
-  c.restore();
-  ell(c, x, y, r - 2, r - 2); BK(c, RG(c, x, y, r - 2, [pal.hi, pal.dome, pal.ring]), '#04060c', 0.6);
-  hilite(c, x - 2.2, y - 2.6, 3, 2, 0.85);
-  if (D3()) for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283 + 0.4; ell(c, x + Math.cos(a) * (r - 0.4), y + Math.sin(a) * (r - 0.4), 0.45, 0.45); BK(c, '#1c2030', null); }
 }
 function bossFlash(c, x, y, r, p) { if (p.flash > 0 && p.alive) { c.save(); c.globalAlpha = 0.75; ell(c, x, y, r, r); c.fillStyle = '#fff'; c.fill(); c.restore(); } }
 function bossCoreOpenGlow(c, x, y, r, hot) {
@@ -928,7 +846,7 @@ function drawBossHD(c, b) {
     if (D3()) glow(c, X, Y - 27, 12, '#46c8ff', 0.35);
     for (const p of b.parts) {
       const x = X + p.dx, y = Y + p.dy;
-      if (p.kind === 'turret') bossTurret(c, x, y, p, { hi: '#ffffff', dome: '#a8b4cc', ring: '#3a4260', b: '#8c98b0', bh: '#e8eef8' });
+      if (p.kind === 'turret') bossTurret(c, x, y, p, { hi: '#d4dcec', dome: '#8c98b4', ring: '#2c3450', b: '#8c98b0', bh: '#e8eef8' });
       else if (p.alive) {
         if (!open) { ell(c, x, y, p.r, p.r); BK(c, RG(c, x, y, p.r, ['#a8b2c8', '#5a6580', '#1e2438']), '#04060c', 0.8); c.strokeStyle = '#141828'; c.lineWidth = 0.6; c.beginPath(); for (let j = -6; j <= 6; j += 3) { c.moveTo(x - 7.5, y + j); c.lineTo(x + 7.5, y + j); } c.stroke(); }
         else bossCoreOpenGlow(c, x, y, p.r, ['#fcd800', '#ff7820', '#d82800', '#601000', '#200400']);
@@ -964,7 +882,7 @@ function drawBossHD(c, b) {
     for (const s of [-1, 1]) { ell(c, X + s * 58, Y - 0.2, 2.2, 2.2); c.fillStyle = ((t >> 3) & 1) ^ (s > 0 ? 1 : 0) ? '#ffd800' : '#d82800'; c.fill(); if (D3()) glow(c, X + s * 58, Y, 7, '#ffb000', 0.55); }
     for (const p of b.parts) {
       const x = X + p.dx, y = Y + p.dy;
-      if (p.kind === 'cannon') bossTurret(c, x, y, p, { hi: '#d4f0ff', dome: '#3c82f4', ring: '#0c1a80', b: '#b8c6e4', bh: '#f0f6ff' });
+      if (p.kind === 'cannon') bossTurret(c, x, y, p, { hi: '#a8d4ff', dome: '#3c6ee0', ring: '#0c1a80', b: '#b8c6e4', bh: '#f0f6ff', coil: '#58c8ff' });
       else if (p.kind === 'pod') {
         if (!p.alive) { rr(c, x - 8, y - 8, 16, 16, 2); BK(c, '#1c1a20', '#000', 0.6); if ((t >> 3) & 1) glow(c, x, y, 7, '#ff8a20', 0.6); continue; }
         const o = (t % 150) > 120 ? 4 : 1;
