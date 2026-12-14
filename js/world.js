@@ -149,7 +149,6 @@ const BG = {
     if (SIDE) return -10;
     return H - ((this.spawnRow() * TS + 8) - this.scroll); },
   draw(c) {
-    if (GFX > 1) { BGHD.drawTop(c); return; }
     if (this.stage === 2) {
       c.fillStyle = '#000010'; c.fillRect(0, 0, W, H);
       for (const s of this.stars) { c.fillStyle = ['#404040', '#7c7c7c', '#fcfcfc'][s.l]; c.fillRect(s.x | 0, s.y | 0, 1, 1); }
@@ -159,13 +158,12 @@ const BG = {
       const r = r0 + k, sy = Math.round(H - (r * TS - this.scroll) - TS);
       for (let col = 0; col < 15; col++) {
         const key = this.tileAt(col, r);
-        if (key) { if (GFX > 1) { c.imageSmoothingEnabled = true; c.drawImage(hdTile(this.tiles[key]), col * TS, sy, TS, TS); c.imageSmoothingEnabled = false; } else c.drawImage(this.tiles[key], col * TS, sy); }
+        if (key) { c.drawImage(this.tiles[key], col * TS, sy); }
       }
     }
   },
   // parallax layer drawn above ground units, below aircraft
   drawOver(c) {
-    if (GFX > 1) { BGHD.drawOver(c); return; }
     if (this.stage === 0) {
       for (const cl of this.clouds) {
         for (let i = 0; i < cl.n; i++) {
@@ -210,7 +208,6 @@ const BG = {
     return 0;
   },
   drawSide(c) {
-    if (GFX > 1) { BGHD.drawSide(c); return; }
     const sc = this.scroll;
     if (this.stage === 0) {
       drawSkySea(c, sc, this.t);
@@ -270,7 +267,6 @@ const BG = {
     }
   },
   drawOverSide(c) {
-    if (GFX > 1) { BGHD.drawOverSide(c); return; }
     if (this.stage === 0) {
       for (const cl of this.clouds) for (let i = 0; i < cl.n; i++) {
         const ox = cl.x + i * 9 - cl.n * 4, oy = cl.y + ((i * 7) % 5);
@@ -286,7 +282,6 @@ const BG = {
 const SKY = [[0, '#1838b8'], [34, '#0058f8'], [74, '#3c78f8'], [108, '#3cbcfc'], [130, '#b8f8f8']];
 const HORIZON = 140;
 function drawSkySea(c, sc, t) {
-  if (GFX > 1) { skySeaHD(c, sc, t); return; }
   for (let i = 0; i < SKY.length; i++) {
     const y0 = SKY[i][0], y1 = i + 1 < SKY.length ? SKY[i + 1][0] : HORIZON;
     c.fillStyle = SKY[i][1]; c.fillRect(0, y0, SW, y1 - y0);

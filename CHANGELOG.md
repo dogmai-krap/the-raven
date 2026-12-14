@@ -4,6 +4,9 @@ Copyright (c) 2026 ph.d.park@gmail.com. All rights reserved.
 
 ## 2026-12-15 (VER 1215A)
 
+### Removed
+- The extra graphics quality modes (keys 1/2/3, the GFX button, the on-screen toast and the quality labels) and all of their code (`js/hd.js`, `js/hd2.js`, glow / vignette / HD sprite builders). The game now has a single pixel-art look. The vector aircraft and boss art from earlier today remains in git history (commits `f7c6e7c`, `0cae437`) if it is ever needed again.
+
 ### Added
 - Mechanically plausible aircraft art, top and side views: player fighter, interceptor, armoured gunship, alien strike craft, item transport and strike jet (intakes with bleed slots, rotary-cannon muzzles, petal-ring afterburner nozzles, wing hardpoints with missiles / rocket pods / bombs, flap and aileron hinges, canted fins, framed canopies with seats).
 - Boss hardware overhaul: twin-barrel armoured turrets (coil railguns on the Citadel), Iron Leviathan VLS cells / CIWS / flak mounts / three main engines, Hive Queen acid-spitter organs and mandibles, Overmind Citadel thruster banks / shield dishes / docking bay.
@@ -11,7 +14,6 @@ Copyright (c) 2026 ph.d.park@gmail.com. All rights reserved.
 - `README.md` rewritten in English with the copyright / license notice; this changelog.
 
 ### Changed
-- Player afterburner flames now come out of the twin nozzles.
 - Version label moved to the top left of the title screen; "ORIGINAL GAME" line removed.
 - The deck now has a fifth arresting wire (`WIRES = [16, 30, 44, 58, 72]`).
 

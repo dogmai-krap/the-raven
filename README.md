@@ -1,6 +1,6 @@
 # THE RAVEN — vertical shooter (prototype)
 
-A **original** vertical-scrolling shooter inspired by the Raiden family, with Xenon 2 / Amiga flavour
+An **original** vertical-scrolling shooter inspired by the Raiden family, with Xenon 2 / Amiga flavour
 (a biomechanical stage, a shop between stages, copper bars, chorus chiptunes).
 HTML5 Canvas + plain JavaScript, no dependencies. Logical resolution 240x320 (portrait), integer-scaled.
 
@@ -29,7 +29,6 @@ firefox index.html
 | V | Switch view: TOP (vertical scroll) <-> SIDE (left-to-right scroll). Also the VIEW button at the top right of the title screen; the choice is saved |
 | P / Esc | Pause |
 | M / F | Mute / fullscreen |
-| 1 / 2 / 3 | Graphics quality 1 / 2 / 3 at any time (saved). Also the GFX button on the title screen |
 | Shift+1..5 on the title | Start at that stage (testing) |
 | 9 during play | Warp to the boss (debug) |
 | 8 during play | Jump to the landing mission (debug) |
@@ -71,27 +70,15 @@ js/gfx.js         palette, ASCII sprites, pixel shapes, 5x5 bitmap font, copper 
 js/audio.js       WebAudio effects + step sequencer (stage / boss / shop music)
 js/world.js       procedural tile backgrounds per stage + parallax
 js/entities.js    enemy definitions / behaviour, wave scripts (SCRIPTS), items, effects, bosses
-js/hd.js          vector art for graphics quality 2/3: first-pass ART, continuous terrain (BGHD), side sky/sea, boss bodies
-js/hd2.js         mechanically detailed aircraft + boss hardware (overrides the first-pass ART entries)
-js/px.js          hand-authored pixel sprites for graphics quality 1
+js/px.js          hand-authored pixel sprites (player, enemies, tanks)
 js/game.js        state machine, player, input (keyboard / touch), view switch, take-off / landing, HUD, shop, render, main loop (fixed 60 Hz)
 ```
 
 **View model:** the simulation always runs in portrait coordinates (240x320, forward = -y). SIDE view draws the same world rotated 90 degrees onto a 320x240 screen (`inSim()` transform; `upright()` stands sprites and text back up), so wave / boss / bullet code is shared by both views.
 Side-only: profile sprites (`SPR.*S`), side backgrounds (`BG.drawSide`, floor / ceiling `floorH/ceilH` keep ground units on the floor and the player inside the terrain), the IRON LEVIATHAN side drawing.
 
-**Graphics quality 1 / 2 / 3** — global `GFX` (gfx.js), localStorage key `strato_gfx`. The default is quality 3.
-The canvas keeps logical 240x320 coordinates and only the back buffer is `RES` (2-4) times larger via `setTransform`, so drawing code is shared.
-- 1: hand-authored pixel sprites and tiles.
-- 2 / 3: vector art from `js/hd.js` and `js/hd2.js`. Quality 2 uses banded shading; quality 3 uses smooth shading plus rivets, panel detail, specular, glow, sea glints and a vignette.
-  - `ART.*`: vector player / enemies / tanks (top and side). `attachArt()` binds them to `SPR`; `hdOf()` caches per quality. Sprites without ART (bullets, items, icons) go through `buildHD()` (Scale2x + shading). `softenEnemyArt()` gives enemies thinner outlines and flatter lighting than the player jet.
-  - Aircraft are drawn as real hardware: ramp intakes with bleed slots, rotary-cannon muzzles, petal-ring afterburner nozzles, hardpoints with missiles / rocket pods / bombs, flap and aileron hinges, canted fins, framed canopies with seats. Top views are authored nose-up and flipped for enemies (`flipDown`).
-  - Bosses (`bossBody` + `drawBossHD`): cached hull art plus live parts (twin-barrel armoured turrets that track the player, tracking eyes, maw, shuttered mine pods, opening cores). Iron Leviathan: VLS cells, CIWS, flak mounts, three main engines. Hive Queen: acid-spitter organs, mandibles, jointed legs. Overmind Citadel: thruster banks, shield dishes, docking bay, coil railguns.
-  - `BGHD`: continuous terrain instead of 16 px tiles (coast, living cave walls, hull-plate tiles + nebula), built in 32 px chunks by generators so frames never stall. Game collision (`tileAt/isGround/floorH/ceilH`) is unchanged and HD backgrounds read the same noise field, so terrain positions match.
-- Enemies and tanks are 1.5x (`ESCALE`).
-- Fonts and the title / shop screens are the same at every quality.
-
-**Colour:** `gfx.js` has an optional muted "comfort" palette (`COMFORT`, `softColor()`). It is **off** by default now because it made the picture look hazy; set `COMFORT = true` to bring it back.
+**Graphics:** one look only — hand-authored pixel art. The canvas keeps logical 240x320 coordinates and only the back buffer is `RES` (2-4) times larger via `setTransform`, so pixels stay crisp. Sprites are built from ASCII rows (`sprite()`, `px.js`) with a distance-map shading pass (`shade16()`); enemies and tanks are drawn 1.5x (`ESCALE`).
+`gfx.js` also has an optional muted "comfort" palette (`COMFORT`, `softColor()`); it is **off** because it made the picture look hazy.
 
 **Cache note:** the title screen shows `VER xxxx` (top left) so you can confirm which build loaded. `index.html` appends `?t=<time>` to every script, so stale browser caches never run old code. Just bump `VERSION` in `game.js` when you change code. `run.sh` serves with no-store headers.
 

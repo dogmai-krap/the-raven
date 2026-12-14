@@ -29,8 +29,7 @@ let cv, ctx, G, P;
 const KEYMAP = {
   left: ['ArrowLeft', 'KeyA'], right: ['ArrowRight', 'KeyD'], up: ['ArrowUp', 'KeyW'], down: ['ArrowDown', 'KeyS'],
   fire: ['KeyZ', 'Space', 'KeyJ'], bomb: ['KeyX', 'KeyK'], start: ['Enter', 'KeyZ', 'Space'],
-  pause: ['KeyP', 'Escape'], mute: ['KeyM'], full: ['KeyF'], view: ['KeyV'],
-  gfx1: ['Digit1', 'Numpad1'], gfx2: ['Digit2', 'Numpad2'], gfx3: ['Digit3', 'Numpad3']
+  pause: ['KeyP', 'Escape'], mute: ['KeyM'], full: ['KeyF'], view: ['KeyV']
 };
 const keys = {}, pressed = {};
 // Physical key code, with fallbacks for IMEs (e.g. Korean Hangul mode) that report an empty
@@ -49,7 +48,7 @@ const touch = { id: null, active: false, lx: 0, ly: 0, dx: 0, dy: 0, tap: false,
 const btn = n => KEYMAP[n].some(k => keys[k]);
 const hit = n => KEYMAP[n].some(k => pressed[k]);
 const bombBtn = () => ({ x: SW - 30, y: SH - 50, r: 18 });
-const VIEW_BTN = { w: 62, h: 14 }, GFX_BTN = { w: 62, h: 14 };
+const VIEW_BTN = { w: 62, h: 14 };
 
 function setupInput() {
   addEventListener('keydown', e => {
@@ -86,7 +85,7 @@ function resize() {
   if (s >= 1) s = Math.floor(s);
   // backing store: >= 2 px per logical px (1.5x enemies stay crisp), up to the display density
   RES = Math.max(2, Math.min(4, 2 * Math.ceil(s * (window.devicePixelRatio || 1) / 2)));
-  if (cv.width !== SW * RES || cv.height !== SH * RES) { cv.width = SW * RES; cv.height = SH * RES; VIGNETTE = null; }
+  if (cv.width !== SW * RES || cv.height !== SH * RES) { cv.width = SW * RES; cv.height = SH * RES; }
   cv.style.width = (SW * s) + 'px'; cv.style.height = (SH * s) + 'px';
   cv.style.left = ((innerWidth - SW * s) / 2) + 'px'; cv.style.top = ((innerHeight - SH * s) / 2) + 'px';
 }
@@ -100,14 +99,6 @@ let VIEW_PREF = false;
 function setView(side) {
   SIDE = side; SW = side ? H : W; SH = side ? W : H;
   resize();
-}
-// ---- graphics quality (1 = 8-bit, 2 = 16-bit, 3 = 32-bit) ------------------------------
-const GFX_NAME = { 1: '8-BIT', 2: '16-BIT', 3: '32-BIT' };
-function loadGfx() { try { return +localStorage.getItem('strato_gfx') || 3; } catch (e) { return 3; } }
-function setGfx(q, toast) {
-  q = Math.max(1, Math.min(3, q | 0));
-  if (toast) { G.gfxToast = 90; if (q !== GFX) AU.sfx('select'); }
-  GFX = q; try { localStorage.setItem('strato_gfx', String(q)); } catch (e) { }
 }
 function toggleView() {
   VIEW_PREF = !SIDE; setView(VIEW_PREF); AU.sfx('select'); G.viewToast = 90;
@@ -797,7 +788,6 @@ function viewBtnHit() { return touch.tap && touch.tapX > SW - VIEW_BTN.w - 4 && 
 function updateTitle() {
   moveStars([0.3, 0.7, 1.5]);
   if (viewBtnHit()) { toggleView(); return; }
-  if (touch.tap && touch.tapX > SW - GFX_BTN.w - 4 && touch.tapY > VIEW_BTN.h + 4 && touch.tapY < VIEW_BTN.h + GFX_BTN.h + 10) { setGfx(GFX % 3 + 1, true); return; }
   if (keys.ShiftLeft || keys.ShiftRight) { // Shift + 1..5: start at that stage (test)
     for (let k = 1; k <= STAGES.length; k++) if (pressed['Digit' + k]) { startGame(k - 1); return; }
   }
@@ -824,7 +814,6 @@ function update() {
   if (hit('mute')) AU.toggleMute();
   if (hit('full')) toggleFull();
   if (hit('view') && G.state !== 'landing') toggleView();
-  if (!keys.ShiftLeft && !keys.ShiftRight) for (let k = 1; k <= 3; k++) if (hit('gfx' + k)) setGfx(k, true);
   switch (G.state) {
     case 'title': updateTitle(); break;
     case 'play':
@@ -882,7 +871,6 @@ function drawPlayerSide(c, lk) {
   const fl = (G.t >> 1) & 1;
   drawGearSide(c, lk.gear || 0);
   drawFlame(c, -12, 0, 4 + fl * 2 + ((G.t >> 2) & 1), true);
-  if (GFX === 3) glow(c, -15, 0, 7, '#fc9838', 0.55);
   drawSpr(c, SPR.playerS, 0, 0);
   if (lk.dim > 0) { c.globalAlpha = lk.dim; sprImg(c, SPR.playerS, 'dark'); c.globalAlpha = 1; }
 }
@@ -900,19 +888,17 @@ function drawPlayer(c) {
       const want = G.phase === 'launch' ? (lk.bankWant || 0) * 0.9 : (P.bank || 0) * 0.55;
       P.roll = (P.roll || 0) + (want - (P.roll || 0)) * 0.18;
       // ground shadow: while climbing off the deck in every mode; always in 16/32-bit
-      const sh = lk.alt > 0 && lk.alt < 1 ? lk.alt : (GFX > 1 && lk.alt >= 1 ? 1 : 0);
-      const bankS = GFX > 1 ? 1 - Math.abs(P.roll) * 0.45 : 1; // HD art banks smoothly (squash across the wings)
+      const sh = lk.alt > 0 && lk.alt < 1 ? lk.alt : 0;
+      const bankS = 1;
       if (sh > 0) {
-        c.save(); c.globalAlpha = GFX === 1 ? 0.4 : 0.3; c.translate(sh * 10, sh * 14); c.rotate(lk.turn || 0); c.scale(lk.s * bankS, lk.s);
-        sprImg(c, SPR.player, GFX === 1 ? 'dark' : 'shadow');
+        c.save(); c.globalAlpha = 0.4; c.translate(sh * 10, sh * 14); c.rotate(lk.turn || 0); c.scale(lk.s * bankS, lk.s);
+        sprImg(c, SPR.player, 'dark');
         c.restore();
       }
       c.save(); c.rotate(lk.turn || 0); c.scale(lk.s, lk.s);
       const fl = (G.t >> 1) & 1;
-      if (GFX === 3) glow(c, 0, 13, 7, '#fc9838', 0.55);
-      if (GFX > 1) { drawFlame(c, -2.9, 12.6, 4 + fl * 2 + ((G.t >> 2) & 1)); drawFlame(c, 0.9, 12.6, 4 + fl * 2 + ((G.t >> 3) & 1)); } else { drawFlame(c, -2, 10, 4 + fl * 2 + ((G.t >> 2) & 1)); drawFlame(c, 0, 10, 4 + fl * 2 + ((G.t >> 3) & 1)); }
-      if (GFX > 1) c.scale(bankS, 1);
-      else if (P.bank && G.phase !== 'launch') c.scale(0.8, 1);
+      drawFlame(c, -2, 10, 4 + fl * 2 + ((G.t >> 2) & 1)); drawFlame(c, 0, 10, 4 + fl * 2 + ((G.t >> 3) & 1)); 
+      if (P.bank && G.phase !== 'launch') c.scale(0.8, 1);
       drawSpr(c, SPR.player, 0, 0);
       drawGearTop(c, lk.gear || 0);
       if (lk.dim > 0) { c.globalAlpha = lk.dim; sprImg(c, SPR.player, 'dark'); c.globalAlpha = 1; }
@@ -922,7 +908,6 @@ function drawPlayer(c) {
   });
 }
 function drawPB(c) {
-  if (GFX === 3) for (const b of G.pb) glow(c, b.x, b.y, b.kind === 'l' ? 6 + b.w * 0.5 : 4, b.kind === 'l' ? '#3cbcfc' : b.kind === 'm' ? '#fc9838' : '#fcd800', 0.4);
   for (const b of G.pb) {
     const x = Math.round(b.x), y = Math.round(b.y);
     if (b.kind === 'v') { c.fillStyle = '#fcd800'; c.fillRect(x - 1, y - 3, 2, 6); c.fillStyle = '#fcfcfc'; c.fillRect(x - 1, y - 3, 2, 2); }
@@ -935,7 +920,6 @@ function drawPB(c) {
 }
 function drawEB(c) {
   const f = (G.t >> 2) & 1;
-  if (GFX === 3) for (const b of G.eb) glow(c, b.x, b.y, b.big ? 7 : 5, '#f878f8', 0.45);
   for (const b of G.eb) drawSpr(c, b.big ? (f ? SPR.ebBigA : SPR.ebBigB) : (f ? SPR.ebA : SPR.ebB), b.x, b.y);
 }
 function drawGauge(c, x, y, w, v, lo, hi, zLo, zHi, zCol = '#58d854') {
@@ -971,7 +955,6 @@ function drawHUD(c) {
 // Stages 2/3 (cave, space) have no sea: the takeoff happens over open water, then fades into the stage.
 function launchAtSea() { return G.phase === 'launch' && G.stage !== 0; }
 function drawSeaTop(c, sc) {
-  if (GFX > 1) { BGHD.seaTop(c, sc); return; }
   c.fillStyle = '#1838b8'; c.fillRect(0, 0, SW, SH);
   c.fillStyle = '#3c78f8';
   for (let y = -8, row = 0; y < SH + 8; y += 8, row++) {
@@ -1117,25 +1100,21 @@ function drawTitle(c) {
   drawCopper(c, G.t, s ? 18 : 30, s ? 52 : 70);
   textS(c, 'THE', cx, s ? 20 : 38, FIRE_GRAD, 3, 'center');
   textS(c, 'RAVEN', cx, s ? 42 : 62, ICE_GRAD, 5, 'center');
-  textS(c, '- ' + GFX_NAME[GFX] + (s ? ' HORIZONTAL SHOOTER -' : ' VERTICAL SHOOTER -'), cx, s ? 88 : 112, '#f878f8', 1, 'center');
+  textS(c, (s ? '- HORIZONTAL SHOOTER -' : '- VERTICAL SHOOTER -'), cx, s ? 88 : 112, '#f878f8', 1, 'center');
   text(c, 'HI ' + pad(G.hi), s ? 4 : cx, 6, '#fcd800', 1, s ? 'left' : 'center');
   // view toggle button (tap or V)
   const bx = SW - VIEW_BTN.w - 2;
   c.fillStyle = '#0000a8'; c.fillRect(bx, 2, VIEW_BTN.w, VIEW_BTN.h);
   text(c, 'VIEW:' + (s ? 'SIDE' : 'TOP'), bx + VIEW_BTN.w / 2, 6, '#fcfcfc', 1, 'center');
-  const gy = VIEW_BTN.h + 4; // graphics quality button (tap or 1/2/3)
-  c.fillStyle = '#580058'; c.fillRect(bx, gy, GFX_BTN.w, GFX_BTN.h);
-  text(c, 'GFX:' + GFX_NAME[GFX], bx + GFX_BTN.w / 2, gy + 4, '#fcfcfc', 1, 'center');
   const bob = Math.sin(G.t * 0.05) * 4;
   if (s) { c.save(); c.translate(Math.round(cx), Math.round(112 + bob)); drawPlayerSide(c, { dim: 0 }); c.restore(); }
   else {
-    if (GFX === 3) glow(c, cx, 168 + bob + 13, 7, '#fc9838', 0.55);
     const y = 168 + bob;
     drawFlame(c, Math.round(cx) - 2, Math.round(y) + 10, 5 + ((G.t >> 1) & 1)); drawFlame(c, Math.round(cx), Math.round(y) + 10, 5 + ((G.t >> 1) & 1));
     drawSpr(c, SPR.player, cx, y);
   }
   if (blink(20)) textS(c, 'PRESS Z OR TAP TO START', cx, s ? 130 : 200, '#fcfcfc', 1, 'center');
-  const lines = [['ARROWS', 'MOVE'], ['Z / SPACE', 'FIRE (HOLD)'], ['X', 'BOMB'], ['V', 'VIEW TOP / SIDE'], ['1 2 3', 'GFX 8/16/32-BIT'], ['P', 'PAUSE'], ['M / F', 'MUTE / FULLSCREEN'], ['SHIFT+1-3', 'START AT STAGE']];
+  const lines = [['ARROWS', 'MOVE'], ['Z / SPACE', 'FIRE (HOLD)'], ['X', 'BOMB'], ['V', 'VIEW TOP / SIDE'], ['P', 'PAUSE'], ['M / F', 'MUTE / FULLSCREEN'], ['SHIFT+1-5', 'START AT STAGE']];
   const ly = s ? 148 : 224, lx = s ? 148 : 108;
   lines.forEach(([k, v], i) => { text(c, k, lx, ly + i * 10, '#3cbcfc', 1, 'right'); text(c, v, lx + 10, ly + i * 10, '#bcbcbc'); });
   text(c, '(C) 2026 ph.d.park@gmail.com', cx, SH - 10, '#bcbcbc', 1, 'center');
@@ -1184,16 +1163,6 @@ function drawEnding(c) {
   text(c, '(C) 2026 ph.d.park@gmail.com', SW / 2, SH - 10, '#bcbcbc', 1, 'center');
 }
 
-let VIGNETTE = null;
-function drawVignette(c) { // 32-bit: soft top-left key light + darkened corners
-  if (!VIGNETTE) {
-    VIGNETTE = newCanvas(SW, SH); const v = VIGNETTE.getContext('2d');
-    const g = v.createRadialGradient(SW * 0.4, SH * 0.35, Math.min(SW, SH) * 0.25, SW / 2, SH / 2, Math.hypot(SW, SH) * 0.62);
-    g.addColorStop(0, 'rgba(255,240,220,0.05)'); g.addColorStop(0.6, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(8,4,16,0.42)');
-    v.fillStyle = g; v.fillRect(0, 0, SW, SH);
-  }
-  c.imageSmoothingEnabled = true; c.drawImage(VIGNETTE, 0, 0); c.imageSmoothingEnabled = false;
-}
 function render() {
   const c = ctx, cx = SW / 2, cy = SH / 2;
   c.setTransform(RES, 0, 0, RES, 0, 0); c.imageSmoothingEnabled = false;
@@ -1204,9 +1173,8 @@ function render() {
     case 'shop': drawShop(c); break;
     case 'ending': drawEnding(c); break;
     case 'landing': drawLanding(c); break;
-    default: drawWorld(c); if (GFX === 3) drawVignette(c); drawFade(c); drawPhaseText(c);
+    default: drawWorld(c); drawFade(c); drawPhaseText(c);
   }
-  if (GFX === 3 && G.state === 'landing') drawVignette(c);
   c.restore();
   if (G.state === 'play' || G.state === 'pause' || G.state === 'gameover') drawHUD(c);
   if (G.viewToast > 0) {
@@ -1215,13 +1183,7 @@ function render() {
     c.fillStyle = '#000058'; c.fillRect(SW / 2 - w / 2, SH - 40, w, 13);
     text(c, msg, SW / 2, SH - 36, '#fcd800', 1, 'center');
   }
-  if (G.gfxToast > 0) {
-    G.gfxToast--;
-    const msg = 'GFX ' + GFX + ': ' + GFX_NAME[GFX], w = msg.length * 6 + 10;
-    c.fillStyle = '#300030'; c.fillRect(SW / 2 - w / 2, SH - 40, w, 13);
-    text(c, msg, SW / 2, SH - 36, '#f878f8', 1, 'center');
-  }
-  if (G.state === 'pause') { c.fillStyle = 'rgba(0,0,0,0.5)'; c.fillRect(0, 0, SW, SH); textS(c, 'PAUSED', cx, cy - 10, '#fcfcfc', 3, 'center'); textS(c, 'V: SWITCH VIEW', cx, cy + 16, '#bcbcbc', 1, 'center'); textS(c, '1/2/3: GFX 8/16/32-BIT', cx, cy + 28, '#bcbcbc', 1, 'center'); }
+  if (G.state === 'pause') { c.fillStyle = 'rgba(0,0,0,0.5)'; c.fillRect(0, 0, SW, SH); textS(c, 'PAUSED', cx, cy - 10, '#fcfcfc', 3, 'center'); textS(c, 'V: SWITCH VIEW', cx, cy + 16, '#bcbcbc', 1, 'center'); }
   if (G.state === 'gameover') {
     c.fillStyle = 'rgba(0,0,0,0.6)'; c.fillRect(0, 0, SW, SH);
     textS(c, 'GAME OVER', cx, cy - 40, '#d82800', 3, 'center');
@@ -1234,7 +1196,7 @@ function render() {
 // ---- boot ------------------------------------------------------------------------------
 function boot() {
   cv = document.getElementById('screen'); ctx = cv.getContext('2d'); ctx.imageSmoothingEnabled = false;
-  GFX = loadGfx(); buildSprites(); applyPixelArt(); attachArt(); initGame(); setupInput();
+  buildSprites(); applyPixelArt(); initGame(); setupInput();
   VIEW_PREF = loadView(); setView(VIEW_PREF);
   addEventListener('resize', resize);
   let last = performance.now(), acc = 0;

@@ -183,20 +183,11 @@ const TANKCOL = [['#ac7c00', '#fce4a0'], ['#580058', '#b800bc'], ['#0058f8', '#3
 function drawUp(c, top, side, x, y, f, flip) {
   if (SIDE && side) upright(c, x, y, () => drawSpr(c, side, 0, 0, f));
   else {
-    if (GFX > 1) { c.save(); c.globalAlpha = 0.3; blit(c, top, 'shadow', x + 6, y + 9, flip); c.restore(); } // drop shadow on the ground
     drawSpr(c, top, x, y, f, flip);
   }
 }
-// rounded/shaded box for procedural units: flat pixels at 8-bit, rounded at 16-bit, gradient at 32-bit
-function ubox(c, x, y, w, h, col, r = 1.5) {
-  if (GFX === 1) { c.fillStyle = col; c.fillRect(x, y, w, h); return; }
-  if (GFX === 3 && /^#[0-9a-f]{6}$/i.test(col)) {
-    const g = c.createLinearGradient(x, y, x + w * 0.4, y + h);
-    g.addColorStop(0, softColor(shadeHex(col, 1.3))); g.addColorStop(0.5, softColor(col)); g.addColorStop(1, softColor(shadeHex(col, 0.62)));
-    c.fillStyle = g;
-  } else c.fillStyle = col;
-  c.beginPath(); c.roundRect(x, y, w, h, Math.min(r, w / 2, h / 2)); c.fill();
-}
+// flat box for procedural units (rounding arg kept for call sites)
+function ubox(c, x, y, w, h, col) { c.fillStyle = col; c.fillRect(x, y, w, h); }
 function drawTankSide(c, e, f, col) {
   upright(c, e.x, e.y, () => {
     const tr = (BG.t >> 2) & 1, sa = e.ang + Math.PI / 2; // sim angle -> screen angle
@@ -217,11 +208,9 @@ function drawEnemyBody(c, e) {
   const st = BG.stage, f = e.flash > 0;
   switch (e.type) {
     case 'tank': {
-      if (GFX > 1) { if (SIDE) drawTankSideHD(c, e, f, TANKCOL[st]); else drawTankHD(c, e, f, TANKCOL[st]); break; }
       if (SPR.tankHull) { drawTankPx(c, e, f, st); break; }   // 8-bit: pixel-art hull + turret (px.js)
       if (SIDE) { drawTankSide(c, e, f, TANKCOL[st]); break; }
       const x = Math.round(e.x), y = Math.round(e.y), tr = (BG.t >> 2) & 1, col = TANKCOL[st];
-      if (GFX > 1) { c.save(); c.globalAlpha = 0.3; ubox(c, x - 7, y - 5, 17, 15, '#0c0a14', 3); c.restore(); }
       ubox(c, x - 8, y - 7, 4, 14, '#202020'); ubox(c, x + 4, y - 7, 4, 14, '#202020');
       c.fillStyle = '#7c7c7c'; for (let j = -7 + tr * 2; j < 7; j += 4) { c.fillRect(x - 8, y + j, 4, 1); c.fillRect(x + 4, y + j, 4, 1); }
       ubox(c, x - 5, y - 6, 10, 12, f ? '#fcfcfc' : col[0], 2);
@@ -525,7 +514,6 @@ function drawLeviathanSide(c, b) {
 }
 function drawBoss(c, b) {
   const X = Math.round(b.x), Y = Math.round(b.y), t = G.t, open = coreOpen(b);
-  if (GFX > 1 && !(b.stage === 0 && SIDE)) { drawBossHD(c, b); return; }
   if (b.stage === 0 && SIDE) drawLeviathanSide(c, b);
   else if (b.stage === 0) {
     for (let j = -40; j <= 40; j++) {

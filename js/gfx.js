@@ -7,12 +7,9 @@ const W = 240, H = 320, TS = 16;
 // View mode. The simulation always runs in portrait coordinates (W x H, forward = -y).
 // SIDE view draws that world rotated 90 degrees onto a 320x240 screen (forward = right).
 let SIDE = false, SW = W, SH = H;
-// Graphics quality (keys 1/2/3): 1 = 8-bit pixels, 2 = 16-bit (smooth curves, banded
-// shading, drop shadows), 3 = 32-bit (smooth lighting + specular, 3D player jet, glow).
 // RES = backing-store pixels per logical pixel (the canvas is drawn at logical 240x320
 // coordinates through a scale transform, so pixel art stays crisp and HD art stays sharp).
-let GFX = 1, RES = 2;
-let EK = 1; // art softness while building enemy art (<1 = thinner outlines, flatter lighting, dimmer glints/glow)
+let RES = 2;
 const ESCALE = 1.5; // enemy / tank size multiplier (art and hitboxes)
 // Draw fn() in screen-aligned local coordinates centred on sim point (x, y).
 // Inside the rotated world transform this undoes the rotation, so sprites/text stay upright.
@@ -152,153 +149,15 @@ function sprite(rows, swap, opts = {}) {
   return { img, white: whiteImg(img), dark: tintImg(img, '#000'), w: img.width, h: img.height, src, opts };
 }
 
-// ---- HD sprites (quality 2 / 3) --------------------------------------------------------
-const HDU = 4; // HD texels per logical pixel
-// Scale2x / EPX: doubles pixel art while turning stair-steps into diagonals (curves).
-function scale2x(src, wrap) {
-  const w = src.width, h = src.height, sx = src.getContext('2d');
-  const a = new Uint32Array(sx.getImageData(0, 0, w, h).data.buffer);
-  const o = newCanvas(w * 2, h * 2), ox = o.getContext('2d'), im = ox.createImageData(w * 2, h * 2), b = new Uint32Array(im.data.buffer);
-  const at = (i, j) => {
-    if (wrap) { i = (i + w) % w; j = (j + h) % h; } else if (i < 0 || j < 0 || i >= w || j >= h) return 0;
-    return a[j * w + i];
-  };
-  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
-    const E = a[j * w + i], B = at(i, j - 1), D = at(i - 1, j), F = at(i + 1, j), Hh = at(i, j + 1);
-    const W2 = w * 2, k = j * 2 * W2 + i * 2;
-    b[k] = (D === B && B !== F && D !== Hh) ? D : E;
-    b[k + 1] = (B === F && B !== D && F !== Hh) ? F : E;
-    b[k + W2] = (D === Hh && D !== B && Hh !== F) ? D : E;
-    b[k + W2 + 1] = (Hh === F && D !== Hh && B !== F) ? F : E;
-  }
-  ox.putImageData(im, 0, 0); return o;
-}
-const clamp8 = v => v < 0 ? 0 : v > 236 ? 236 : v; // highlights stay inside the comfort band
-// Build the HD look of a pixel-art canvas. q=2: rounded silhouette, banded (cel) shading,
-// thin dark rim. q=3: same silhouette with continuous Lambert + specular + rim light and a
-// luminance bump map so painted panels read as relief.
-function buildHD(srcCanvas, q) {
-  const pad = newCanvas(srcCanvas.width + 2, srcCanvas.height + 2);
-  pad.getContext('2d').drawImage(srcCanvas, 1, 1);
-  const up = scale2x(scale2x(pad)), w = up.width, h = up.height, ux = up.getContext('2d');
-  const id = ux.getImageData(0, 0, w, h), d = id.data, n = w * h;
-  // 1) smooth silhouette: 5x5 box coverage -> anti-aliased alpha
-  const m = new Float32Array(n); for (let i = 0; i < n; i++) m[i] = d[i * 4 + 3] > 0 ? 1 : 0;
-  const tmp = new Float32Array(n), cov = new Float32Array(n), R = 2;
-  for (let j = 0; j < h; j++) { let acc = 0; for (let i = -R; i < w + R; i++) { if (i + R < w) acc += m[j * w + i + R]; if (i - R - 1 >= 0) acc -= m[j * w + i - R - 1]; if (i >= 0 && i < w) tmp[j * w + i] = acc; } }
-  for (let i = 0; i < w; i++) { let acc = 0; for (let j = -R; j < h + R; j++) { if (j + R < h) acc += tmp[(j + R) * w + i]; if (j - R - 1 >= 0) acc -= tmp[(j - R - 1) * w + i]; if (j >= 0 && j < h) cov[j * w + i] = acc / 25; } }
-  const al = new Float32Array(n);
-  for (let i = 0; i < n; i++) al[i] = Math.max(0, Math.min(1, (cov[i] - 0.5) * 2.6 + 0.5));
-  // colours for texels the smoothing switched on: nearest opaque neighbour
-  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
-    const k = j * w + i; if (!al[k] || m[k]) continue;
-    let best = -1;
-    for (let r = 1; r <= 3 && best < 0; r++) for (let dj = -r; dj <= r && best < 0; dj++) for (let di = -r; di <= r; di++) {
-      const x = i + di, y = j + dj; if (x >= 0 && y >= 0 && x < w && y < h && m[y * w + x]) { best = y * w + x; break; }
-    }
-    if (best >= 0) { d[k * 4] = d[best * 4]; d[k * 4 + 1] = d[best * 4 + 1]; d[k * 4 + 2] = d[best * 4 + 2]; } else al[k] = 0;
-  }
-  // 2) chamfer distance to the edge -> dome height (+ luminance bump)
-  const inside = i => al[i] >= 0.5, dist = new Float32Array(n), BIG = 1e4;
-  for (let i = 0; i < n; i++) dist[i] = inside(i) ? BIG : 0;
-  const dv = (i, j) => (i < 0 || j < 0 || i >= w || j >= h) ? 0 : dist[j * w + i];
-  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const k = j * w + i; if (!dist[k]) continue; dist[k] = Math.min(dist[k], dv(i - 1, j) + 1, dv(i, j - 1) + 1, dv(i - 1, j - 1) + 1.414, dv(i + 1, j - 1) + 1.414); }
-  for (let j = h - 1; j >= 0; j--) for (let i = w - 1; i >= 0; i--) { const k = j * w + i; if (!dist[k]) continue; dist[k] = Math.min(dist[k], dv(i + 1, j) + 1, dv(i, j + 1) + 1, dv(i + 1, j + 1) + 1.414, dv(i - 1, j + 1) + 1.414); }
-  const RD = q === 2 ? 5 : 11, hgt = new Float32Array(n);
-  for (let k = 0; k < n; k++) {
-    const t = Math.min(dist[k], RD) / RD, lum = (d[k * 4] * 0.3 + d[k * 4 + 1] * 0.59 + d[k * 4 + 2] * 0.11) / 255;
-    hgt[k] = Math.sqrt(1 - (1 - t) * (1 - t)) * RD * 0.9 + (dist[k] > 0 && q === 2 ? lum * 1.2 : 0); // no bump in 32-bit: it read as noise
-  }
-  const hv = (i, j) => hgt[Math.max(0, Math.min(h - 1, j)) * w + Math.max(0, Math.min(w - 1, i))];
-  const L = [-0.5, -0.6, 0.62], ll = Math.hypot(...L); L[0] /= ll; L[1] /= ll; L[2] /= ll;
-  const Hh = [L[0], L[1], L[2] + 1], hl = Math.hypot(...Hh); Hh[0] /= hl; Hh[1] /= hl; Hh[2] /= hl;
-  const out = newCanvas(w, h), ox = out.getContext('2d'), oi = ox.createImageData(w, h), o = oi.data;
-  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
-    const k = j * w + i; if (al[k] <= 0) continue;
-    let nx = -(hv(i + 1, j) - hv(i - 1, j)) / 2, ny = -(hv(i, j + 1) - hv(i, j - 1)) / 2, nz = 1;
-    const nl = Math.hypot(nx, ny, nz); nx /= nl; ny /= nl; nz /= nl;
-    const dif = Math.max(0, nx * L[0] + ny * L[1] + nz * L[2]);
-    let r = d[k * 4], g = d[k * 4 + 1], b = d[k * 4 + 2];
-    if (q === 2) {
-      let s = Math.round((0.42 + 1.0 * dif) * 4) / 4;
-      if (dif > 0.95) s += 0.15;
-      if (dist[k] <= 2) s = 0.4; // thin dark rim: crisp 16-bit outline, but curved
-      r *= s; g *= s; b *= s;
-    } else {
-      const spec = Math.pow(Math.max(0, nx * Hh[0] + ny * Hh[1] + nz * Hh[2]), 24) * 150;
-      const rim = Math.pow(1 - nz, 2) * 0.45, ao = 0.8 + 0.2 * Math.min(1, dist[k] / RD);
-      const s = (0.22 + 1.05 * dif) * ao * (dist[k] <= 1.5 ? 0.55 : 1);
-      r = r * s + spec + rim * 70; g = g * s + spec + rim * 86; b = b * s + spec * 0.9 + rim * 110;
-    }
-    o[k * 4] = clamp8(r); o[k * 4 + 1] = clamp8(g); o[k * 4 + 2] = clamp8(b); o[k * 4 + 3] = Math.round(al[k] * 255);
-  }
-  ox.putImageData(oi, 0, 0);
-  return out;
-}
-function softShadow(img) { // dark silhouette, blurred by stacking offset copies
-  const c = newCanvas(img.width + 8, img.height + 8), x = c.getContext('2d'), dk = tintImg(img, '#0c0a14');
-  x.globalAlpha = 1 / 6;
-  for (const [dx, dy] of [[2, 4], [6, 4], [4, 2], [4, 6], [4, 4], [4, 4]]) x.drawImage(dk, dx, dy);
-  return c;
-}
-function hdOf(s) {
-  const key = 'hd' + GFX;
-  if (!s[key]) {
-    if (s.art && typeof ART !== 'undefined') { // hand-built vector art (hd.js)
-      const a = ART[s.art[0]](s.art[1]);
-      s[key] = { img: a.img, white: whiteImg(a.img), dark: tintImg(a.img, '#000'), shadow: softShadow(a.img), w: a.w, h: a.h };
-    } else {
-      const img = buildHD(s.src, GFX);
-      s[key] = { img, white: whiteImg(img), dark: tintImg(img, '#000'), shadow: softShadow(img), w: s.src.width + 2, h: s.src.height + 2 };
-    }
-  }
-  return s[key];
-}
-// draw variant ('img' | 'white' | 'dark' | 'shadow') of sprite s centred at (x, y), any quality
+// draw sprite variant ('img' | 'white' | 'dark') centred at (x, y), pixel-snapped
 function blit(c, s, kind, x, y, flip) {
-  if (GFX === 1) {
-    if (kind === 'shadow') return;
-    const img = s[kind], dx = Math.round(x - s.w / 2), dy = Math.round(y - s.h / 2);
-    if (flip) { c.save(); c.translate(dx + s.w, dy); c.scale(-1, 1); c.drawImage(img, 0, 0); c.restore(); }
-    else c.drawImage(img, dx, dy);
-    return;
-  }
-  const hd = hdOf(s), img = hd[kind];
-  const w = kind === 'shadow' ? hd.w + 2 : hd.w, h = kind === 'shadow' ? hd.h + 2 : hd.h;
-  c.imageSmoothingEnabled = true;
-  if (flip) { c.save(); c.translate(x, y); c.scale(-1, 1); c.drawImage(img, -w / 2, -h / 2, w, h); c.restore(); }
-  else c.drawImage(img, x - w / 2, y - h / 2, w, h);
-  c.imageSmoothingEnabled = false;
+  if (kind === 'shadow') return;
+  const img = s[kind], dx = Math.round(x - s.w / 2), dy = Math.round(y - s.h / 2);
+  if (flip) { c.save(); c.translate(dx + s.w, dy); c.scale(-1, 1); c.drawImage(img, 0, 0); c.restore(); }
+  else c.drawImage(img, dx, dy);
 }
 // top-left anchored icon (HUD)
 function blitTL(c, s, x, y, scale = 1) { blit(c, s, 'img', x + s.w * scale / 2, y + s.h * scale / 2); }
-// HD tiles (fallback for tiles without HD art): Scale2x x2 with wrap-around
-const TILE_HD = new WeakMap();
-function hdTile(t) {
-  let e = TILE_HD.get(t); if (!e) TILE_HD.set(t, e = {});
-  if (e[GFX]) return e[GFX];
-  const up = scale2x(scale2x(t, true), true);
-  return (e[GFX] = up);
-}
-// additive glow halo (quality 3): cached radial gradient per colour/radius
-const GLOW = new Map();
-function glow(c, x, y, r, col, a = 0.5) {
-  const key = col + r; let g = GLOW.get(key);
-  if (!g) {
-    const R = Math.ceil(r * HDU); g = newCanvas(R * 2, R * 2); const gx = g.getContext('2d'), gr = gx.createRadialGradient(R, R, 0, R, R, R);
-    const sc = softColor(col); gr.addColorStop(0, sc); gr.addColorStop(0.35, sc + '88'); gr.addColorStop(1, sc + '00');
-    gx.fillStyle = gr; gx.fillRect(0, 0, R * 2, R * 2); GLOW.set(key, g);
-  }
-  c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha = a * EK; c.imageSmoothingEnabled = true;
-  c.drawImage(g, x - r, y - r, r * 2, r * 2); c.restore();
-}
-// shade a #rrggbb colour by factor f (>1 lighter towards white)
-function shadeHex(col, f) {
-  const m = /^#([0-9a-f]{6})$/i.exec(col); if (!m) return col;
-  const v = parseInt(m[1], 16), ch = [v >> 16, (v >> 8) & 255, v & 255].map(x => Math.round(f > 1 ? x + (255 - x) * (f - 1) : x * f));
-  return '#' + ch.map(x => Math.max(0, Math.min(255, x)).toString(16).padStart(2, '0')).join('');
-}
-// mirror a left half (nose-up art is symmetric): 'abc' -> 'abccba'
 const mirrorRows = rows => rows.map(r => r + [...r].reverse().join(''));
 
 // 16-bit player palette: outline, 5-step metal ramp, red trim, canopy glass, engine
@@ -312,16 +171,6 @@ const PLAYER16 = {
 function drawSpr(c, s, x, y, flash, flip) { blit(c, s, flash ? 'white' : 'img', x, y, flip); }
 
 function pcircle(c, cx, cy, r, col) {
-  if (GFX > 1) {
-    if (r <= 0) return;
-    c.beginPath(); c.arc(cx, cy, r + 0.5, 0, Math.PI * 2);
-    if (GFX === 3 && r >= 2.5 && /^#[0-9a-f]{6}$/i.test(col)) { // shaded sphere
-      const g = c.createRadialGradient(cx - r * 0.35, cy - r * 0.4, r * 0.1, cx, cy, r + 0.5);
-      g.addColorStop(0, softColor(shadeHex(col, 1.35))); g.addColorStop(0.55, softColor(col)); g.addColorStop(1, softColor(shadeHex(col, 0.6)));
-      c.fillStyle = g;
-    } else c.fillStyle = col;
-    c.fill(); return;
-  }
   c.fillStyle = col; cx = Math.round(cx); cy = Math.round(cy); r = Math.max(0, Math.round(r));
   for (let dy = -r; dy <= r; dy++) {
     const dx = Math.floor(Math.sqrt(r * r - dy * dy));
@@ -330,7 +179,6 @@ function pcircle(c, cx, cy, r, col) {
 }
 
 function pring(c, cx, cy, r, col) {
-  if (GFX > 1) { if (r <= 0) return; c.strokeStyle = softColor(col); c.lineWidth = GFX === 3 ? 1.4 : 1; c.beginPath(); c.arc(cx, cy, r, 0, Math.PI * 2); c.stroke(); return; }
   c.fillStyle = col; const n = Math.max(8, Math.round(r * 6));
   for (let i = 0; i < n; i++) {
     const a = i / n * Math.PI * 2;
@@ -339,7 +187,6 @@ function pring(c, cx, cy, r, col) {
 }
 
 function pline(c, x0, y0, x1, y1, col, th = 1) {
-  if (GFX > 1) { c.strokeStyle = softColor(col); c.lineWidth = th; c.lineCap = 'round'; c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke(); return; }
   c.fillStyle = col;
   const n = Math.max(1, Math.round(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0))));
   const o = th >> 1;
