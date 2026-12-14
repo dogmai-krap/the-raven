@@ -910,7 +910,7 @@ function drawPlayer(c) {
       c.save(); c.rotate(lk.turn || 0); c.scale(lk.s, lk.s);
       const fl = (G.t >> 1) & 1;
       if (GFX === 3) glow(c, 0, 13, 7, '#fc9838', 0.55);
-      drawFlame(c, -2, 10, 4 + fl * 2 + ((G.t >> 2) & 1)); drawFlame(c, 0, 10, 4 + fl * 2 + ((G.t >> 3) & 1));
+      if (GFX > 1) { drawFlame(c, -2.9, 12.6, 4 + fl * 2 + ((G.t >> 2) & 1)); drawFlame(c, 0.9, 12.6, 4 + fl * 2 + ((G.t >> 3) & 1)); } else { drawFlame(c, -2, 10, 4 + fl * 2 + ((G.t >> 2) & 1)); drawFlame(c, 0, 10, 4 + fl * 2 + ((G.t >> 3) & 1)); }
       if (GFX > 1) c.scale(bankS, 1);
       else if (P.bank && G.phase !== 'launch') c.scale(0.8, 1);
       drawSpr(c, SPR.player, 0, 0);
