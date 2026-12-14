@@ -12,6 +12,7 @@ let SIDE = false, SW = W, SH = H;
 // RES = backing-store pixels per logical pixel (the canvas is drawn at logical 240x320
 // coordinates through a scale transform, so pixel art stays crisp and HD art stays sharp).
 let GFX = 1, RES = 2;
+let EK = 1; // art softness while building enemy art (<1 = thinner outlines, flatter lighting, dimmer glints/glow)
 const ESCALE = 1.5; // enemy / tank size multiplier (art and hitboxes)
 // Draw fn() in screen-aligned local coordinates centred on sim point (x, y).
 // Inside the rotated world transform this undoes the rotation, so sprites/text stay upright.
@@ -288,7 +289,7 @@ function glow(c, x, y, r, col, a = 0.5) {
     const sc = softColor(col); gr.addColorStop(0, sc); gr.addColorStop(0.35, sc + '88'); gr.addColorStop(1, sc + '00');
     gx.fillStyle = gr; gx.fillRect(0, 0, R * 2, R * 2); GLOW.set(key, g);
   }
-  c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha = a; c.imageSmoothingEnabled = true;
+  c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha = a * EK; c.imageSmoothingEnabled = true;
   c.drawImage(g, x - r, y - r, r * 2, r * 2); c.restore();
 }
 // shade a #rrggbb colour by factor f (>1 lighter towards white)

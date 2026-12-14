@@ -163,7 +163,7 @@ function addScore(n) {
 
 // ---- carrier (shared by takeoff and landing) ----------------------------------------
 // Distances along the deck are measured forward from the stern.
-const CARR_LEN = 345, ELEV = 80, WIRES = [16, 30, 44, 58], DECK_Y = 196, KT = 50;
+const CARR_LEN = 345, ELEV = 80, WIRES = [16, 30, 44, 58, 72], DECK_Y = 196, KT = 50;
 const TAKEOFF_V = 2.2, LAUNCH_MAX_V = 3.2;
 const CAM_D = 150, TURN_T = 85; // deck scrolls once the plane is past CAM_D; TURN_T = frames of the go-around bank
 

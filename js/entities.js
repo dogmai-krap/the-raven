@@ -525,6 +525,7 @@ function drawLeviathanSide(c, b) {
 }
 function drawBoss(c, b) {
   const X = Math.round(b.x), Y = Math.round(b.y), t = G.t, open = coreOpen(b);
+  if (GFX > 1 && !(b.stage === 0 && SIDE)) { drawBossHD(c, b); return; }
   if (b.stage === 0 && SIDE) drawLeviathanSide(c, b);
   else if (b.stage === 0) {
     for (let j = -40; j <= 40; j++) {
