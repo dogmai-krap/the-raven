@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Strato Force</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #252422; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
+  #screen { position: absolute; image-rendering: pixelated; image-rendering: crisp-edges; }
+</style>
+</head>
+<body>
+<canvas id="screen" width="240" height="320"></canvas>
+<script>
+// 매 로드마다 새 쿼리값을 붙여 JS를 불러온다 → 브라우저 캐시 때문에 옛 코드가 실행되는 일이 없음.
+(function () {
+  var files = ['gfx', 'audio', 'world', 'entities', 'hd', 'px', 'game'], t = Date.now(), i = 0;
+  (function next() {
+    if (i >= files.length) { boot(); return; }
+    var el = document.createElement('script');
+    el.src = 'js/' + files[i++] + '.js?t=' + t;
+    el.onload = next;
+    el.onerror = function () { document.body.insertAdjacentHTML('beforeend', '<pre style="color:#c88">load failed: ' + el.src + '</pre>'); };
+    document.body.appendChild(el);
+  })();
+})();
+</script>
+</body>
+</html>
