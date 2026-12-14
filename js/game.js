@@ -1138,8 +1138,8 @@ function drawTitle(c) {
   const lines = [['ARROWS', 'MOVE'], ['Z / SPACE', 'FIRE (HOLD)'], ['X', 'BOMB'], ['V', 'VIEW TOP / SIDE'], ['1 2 3', 'GFX 8/16/32-BIT'], ['P', 'PAUSE'], ['M / F', 'MUTE / FULLSCREEN'], ['SHIFT+1-3', 'START AT STAGE']];
   const ly = s ? 148 : 224, lx = s ? 148 : 108;
   lines.forEach(([k, v], i) => { text(c, k, lx, ly + i * 10, '#3cbcfc', 1, 'right'); text(c, v, lx + 10, ly + i * 10, '#bcbcbc'); });
-  text(c, 'ORIGINAL GAME  2026', cx, SH - 10, '#7c7c7c', 1, 'center');
-  text(c, 'VER ' + VERSION, SW - 3, SH - 10, '#404040', 1, 'right');
+  text(c, '(C) 2026 ph.d.park@gmail.com', cx, SH - 10, '#bcbcbc', 1, 'center');
+  text(c, 'VER ' + VERSION, 3, 6, '#7c7c7c', 1, 'left');
 }
 
 function wrap(str, n) {
@@ -1179,7 +1179,9 @@ function drawEnding(c) {
   const lines = ['CONGRATULATIONS!', '', 'THE OVERMIND CITADEL', 'HAS FALLEN.', '', 'PEACE RETURNS', 'TO THE SKY...', '', 'FOR NOW.', '', 'SCORE ' + pad(G.score), 'CONTINUES ' + G.continues, '', 'NEXT: LOOP ' + (G.loop + 2), 'ENEMIES GROW STRONGER'];
   const sp = SIDE ? 11 : 12, y0 = Math.max(SIDE ? 24 : 60, SH - G.phaseT * 0.8);
   lines.forEach((l, i) => textS(c, l, SW / 2, y0 + i * sp, i === 0 ? '#fcd800' : '#fcfcfc', i === 0 ? 2 : 1, 'center'));
-  if (G.phaseT > 240 && blink(20)) textS(c, 'PRESS FIRE', SW / 2, SH - 20, '#3cbcfc', 1, 'center');
+  if (G.phaseT > 240 && blink(20)) textS(c, 'PRESS FIRE', SW / 2, SH - 30, '#3cbcfc', 1, 'center');
+  c.fillStyle = '#000'; c.fillRect(0, SH - 18, SW, 18);
+  text(c, '(C) 2026 ph.d.park@gmail.com', SW / 2, SH - 10, '#bcbcbc', 1, 'center');
 }
 
 let VIGNETTE = null;
