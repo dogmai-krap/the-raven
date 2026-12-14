@@ -416,11 +416,11 @@ const BGHD = {
     const CH = this.CH, k0 = Math.floor(BG.scroll / CH), n = Math.ceil(H / CH) + 1;
     c.imageSmoothingEnabled = true;
     const list = [];
-    for (let k = k0; k <= k0 + n; k++) { const ch = this.chunk(k), y = H + BG.scroll - (k * CH + CH); list.push([ch, y]); c.drawImage(ch.base, 0, y, W, CH); }
+    for (let k = k0; k <= k0 + n; k++) { const ch = this.chunk(k), y = Math.round(H + BG.scroll - (k * CH + CH)); list.push([ch, y]); c.drawImage(ch.base, 0, y, W, CH + 1); }
     if (!this.prefetch(k0 + n + 1, 2)) {} else this.prefetch(k0 + n + 2, 2);
     if (BG.stage === 0) { // animated sea surface, then the land layer on top
       this.drawWaves(c);
-      for (const [ch, y] of list) c.drawImage(ch.land, 0, y, W, CH);
+      for (const [ch, y] of list) c.drawImage(ch.land, 0, y, W, CH + 1);
     }
     c.imageSmoothingEnabled = false;
     for (const key of this.chunks.keys()) if (key < k0 - 1) this.chunks.delete(key);
@@ -445,7 +445,7 @@ const BGHD = {
   *coastGen(k) {
     const PX = this.PX, w = W * PX, h = this.CH * PX, s = BG.seed;
     const base = newCanvas(w, h), land = newCanvas(w, h), bi = base.getContext('2d').createImageData(w, h), li = land.getContext('2d').createImageData(w, h), bd = bi.data, ld = li.data;
-    const WAT = this.pal(['#101c70', '#1838b8', '#2c5cd8', '#3c78f8', '#3cbcfc']), FOAM = rgbOf('#fcfcfc'), WET = rgbOf('#b89858');
+    const WAT = this.pal(['#0a38b8', '#1458e0', '#2a84f8', '#3cb4fc', '#74dcff']), FOAM = rgbOf('#fcfcfc'), WET = rgbOf('#b89858');
     const SAND = this.pal(['#c8a860', '#fce4a0', '#fcf0c8']), GRASS = this.pal(['#004000', '#00a800', '#58d854', '#b8f8a0']), TREE = this.pal(['#002800', '#005800', '#00a800', '#58d854', '#b8f8a0']);
     const Lx = -0.5, Ly = -0.6, Lz = 0.62;
     const EW = w + 2, E = new Float32Array(EW * (h + 2));
@@ -515,7 +515,7 @@ const BGHD = {
     const S = 64 * this.PX, t = newCanvas(S, S), x = t.getContext('2d'), im = x.createImageData(S, S), d = im.data, hi = rgbOf('#b8f8f8');
     for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) {
       const u = i / S, v = j / S;
-      const n = (Math.sin((u * 4 + Math.sin(v * Math.PI * 2 * 2) * 0.18) * Math.PI * 2) + Math.sin((v * 6 + u * 2) * Math.PI * 2) * 0.35);
+      const n = Math.sin((v * 5 + Math.sin(u * Math.PI * 4) * 0.1) * Math.PI * 2) + Math.sin((u * 3 + v) * Math.PI * 2) * 0.55; // long whitecap crests with breaks
       const a = GFX === 2 ? (n > 1.12 ? 0.7 : 0) : sstep(0.95, 1.3, n);
       const o = (j * S + i) * 4; d[o] = hi[0]; d[o + 1] = hi[1]; d[o + 2] = hi[2]; d[o + 3] = a * 255;
     }
@@ -670,8 +670,8 @@ const BGHD = {
     x.scale(2, 2);
     const puffs = []; for (let i = 0; i < cl.n; i++) puffs.push([R + 3 + i * 9, h / 2 + ((i * 7) % 5) - 2, R * (0.85 + ((i * 37) % 5) * 0.06)]);
     puffs.push([R + 3 + cl.n * 4.5 - 4, h / 2 - R * 0.6, R * 0.8]);
-    for (const [px, py, r] of puffs) { x.beginPath(); x.arc(px, py + 1.5, r, 0, 7); x.fillStyle = RG(x, px, py + 1.5, r, ['#bcbcc4', '#8c8c9c'], 0, -0.2); x.fill(); }
-    for (const [px, py, r] of puffs) { x.beginPath(); x.arc(px, py, r * 0.92, 0, 7); x.fillStyle = RG(x, px, py, r, ['#fcfcfc', '#e8e8f0', '#bcbcc8']); x.fill(); }
+    for (const [px, py, r] of puffs) { x.beginPath(); x.arc(px, py + 1.5, r, 0, 7); x.fillStyle = RG(x, px, py + 1.5, r, ['#dce4f4', '#98a8c8'], 0, -0.2); x.fill(); }
+    for (const [px, py, r] of puffs) { x.beginPath(); x.arc(px, py, r * 0.92, 0, 7); x.fillStyle = RG(x, px, py, r, ['#ffffff', '#f4f8ff', '#d0daf0']); x.fill(); }
     const shadow = tintImg(img, '#0c0a14');
     e = { img, shadow, w, h }; this.clouds.set(key, e); return e;
   },

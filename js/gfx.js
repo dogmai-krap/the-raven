@@ -33,7 +33,7 @@ const PAL = {
 // remapped by softColor(): saturation cut to ~55%, lightness squeezed into a
 // narrow mid band (no pure white, no pure black: low contrast), and a slight warm
 // tint (less blue light). Results are cached. Set COMFORT = false for the raw colours.
-const COMFORT = true;
+const COMFORT = false; // vivid, high-contrast colours (the muted 'comfort' remap looked hazy)
 const SOFT_CACHE = new Map();
 function softColor(v) {
   let out = SOFT_CACHE.get(v);

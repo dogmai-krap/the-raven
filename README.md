@@ -1,4 +1,4 @@
-# STRATO FORCE — 8-bit vertical shooter (prototype)
+# THE RAVEN — 8-bit vertical shooter (prototype)
 
 Raiden 계열 종스크롤 슈팅 + Xenon 2 / Amiga 감성(바이오메카 스테이지, 스테이지 사이 상점, copper bar, 코러스 칩튠)을 참고한 **오리지널** 게임.
 HTML5 Canvas + 순수 JS (외부 의존성 없음). 논리 해상도 240x320 세로, 정수 배율 픽셀 스케일.

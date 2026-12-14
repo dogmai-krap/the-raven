@@ -91,7 +91,7 @@ function genTiles(s) {
 }
 
 const BG = {
-  stage: 0, scroll: 0, speed: 0.6, tiles: null, t: 0, seed: 0, clouds: [], stars: [], motes: [],
+  stage: 0, scroll: 0, speed: 0.6, tiles: null, t: 0, seed: 0, clouds: [], stars: [], motes: [], birds: [],
   setStage(s, variant = 0) {
     this.stage = s; this.scroll = 0; this.t = 0; this.seed = 1000 + s * 77 + variant * 911;
     this.speed = [0.6, 0.55, 0.7][s];
@@ -99,6 +99,7 @@ const BG = {
     this.clouds = []; for (let i = 0; i < 5; i++) this.clouds.push({ x: Math.random() * H, y: Math.random() * H, s: 0.6 + Math.random() * 0.8, n: 3 + (Math.random() * 3 | 0) });
     this.stars = []; for (let i = 0; i < 70; i++) this.stars.push({ x: Math.random() * H, y: Math.random() * H, l: i % 3 });
     this.motes = []; for (let i = 0; i < 30; i++) this.motes.push({ x: Math.random() * H, y: Math.random() * H, p: Math.random() * 6 });
+    this.birds = []; if (s === 0) for (let i = 0; i < 4; i++) this.birds.push({ x: Math.random() * W, y: Math.random() * H, sp: 0.8 + Math.random() * 0.4, ph: Math.random() * 10 });
   },
   update() {
     this.t++; this.scroll += this.speed;
@@ -106,6 +107,7 @@ const BG = {
     for (const c of this.clouds) { c.y += this.speed * 1.8 * c.s; if (c.y > H + 30) { c.y = -30; c.x = Math.random() * W; } }
     for (const s of this.stars) { s.y += [0.25, 0.6, 1.3][s.l]; if (s.y > H) { s.y = 0; s.x = Math.random() * W; } }
     for (const m of this.motes) { m.y += this.speed * 2.2; m.x += Math.sin(this.t * 0.02 + m.p) * 0.3; if (m.y > H) { m.y = 0; m.x = Math.random() * W; } }
+    for (const b of this.birds) { b.y += this.speed * 0.5 * b.sp; b.x += Math.sin(this.t * 0.03 + b.ph) * 0.5; if (b.y > H + 20) { b.y = -20; b.x = Math.random() * W; } }
   },
   tileAt(c, r) {
     const s = this.seed;
@@ -170,6 +172,12 @@ const BG = {
           const ox = cl.x + i * 9 - cl.n * 4, oy = cl.y + ((i * 7) % 5);
           pcircle(c, ox, oy + 2, 7, '#bcbcbc'); pcircle(c, ox, oy, 7, '#fcfcfc');
         }
+      }
+      for (const b of this.birds) {
+        const wing = Math.sin(this.t * 0.2 + b.ph) * 3;
+        c.strokeStyle = '#fcfcfc'; c.lineWidth = 1; c.beginPath();
+        c.moveTo(b.x - 3, b.y - wing); c.lineTo(b.x, b.y); c.lineTo(b.x + 3, b.y - wing);
+        c.stroke();
       }
     } else if (this.stage === 1) {
       for (const m of this.motes) { c.fillStyle = (m.p > 3) ? '#f878f8' : '#58d854'; c.fillRect(m.x | 0, m.y | 0, 1, 2); }

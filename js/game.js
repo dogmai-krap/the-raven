@@ -103,7 +103,7 @@ function setView(side) {
 }
 // ---- graphics quality (1 = 8-bit, 2 = 16-bit, 3 = 32-bit) ------------------------------
 const GFX_NAME = { 1: '8-BIT', 2: '16-BIT', 3: '32-BIT' };
-function loadGfx() { try { return +localStorage.getItem('strato_gfx') || 1; } catch (e) { return 1; } }
+function loadGfx() { try { return +localStorage.getItem('strato_gfx') || 3; } catch (e) { return 3; } }
 function setGfx(q, toast) {
   q = Math.max(1, Math.min(3, q | 0));
   if (toast) { G.gfxToast = 90; if (q !== GFX) AU.sfx('select'); }
@@ -1115,8 +1115,8 @@ function drawTitle(c) {
   drawStars(c);
   const cx = SW / 2, s = SIDE;
   drawCopper(c, G.t, s ? 18 : 30, s ? 52 : 70);
-  textS(c, 'STRATO', cx, s ? 24 : 42, FIRE_GRAD, 5, 'center');
-  textS(c, 'FORCE', cx, s ? 54 : 74, ICE_GRAD, 5, 'center');
+  textS(c, 'THE', cx, s ? 20 : 38, FIRE_GRAD, 3, 'center');
+  textS(c, 'RAVEN', cx, s ? 42 : 62, ICE_GRAD, 5, 'center');
   textS(c, '- ' + GFX_NAME[GFX] + (s ? ' HORIZONTAL SHOOTER -' : ' VERTICAL SHOOTER -'), cx, s ? 88 : 112, '#f878f8', 1, 'center');
   text(c, 'HI ' + pad(G.hi), s ? 4 : cx, 6, '#fcd800', 1, s ? 'left' : 'center');
   // view toggle button (tap or V)
