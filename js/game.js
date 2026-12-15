@@ -12,9 +12,10 @@ const STAGES = [
   { name: 'CORAL COAST', song: 's1', bg: 0, boss: 0 },
   { name: 'BIO HIVE', song: 's2', bg: 1, boss: 1 },
   { name: 'ORBITAL CITADEL', song: 's3', bg: 2, boss: 2, land: 'tanker' },
-  { name: 'MAGMA HIVE', song: 's4', bg: 1, boss: 1, tint: '#ff7a58', variant: 1, land: 'tanker' },
-  { name: 'OMEGA CITADEL', song: 's5', bg: 2, boss: 2, tint: '#b890ff', variant: 1 }
+  { name: 'MAGMA HIVE', song: 's4', bgm: 'boss3', bg: 1, boss: 1, tint: '#ff7a58', variant: 1, land: 'tanker' },
+  { name: 'OMEGA CITADEL', song: 's5', bgm: 'boss4', bg: 2, boss: 2, tint: '#b890ff', variant: 1 }
 ];
+const bossSong = () => STAGES[G.stage].bgm || 'boss' + STAGES[G.stage].boss;
 const VULCAN = [null,
   [[-3, 0], [3, 0]],
   [[-3, 0], [3, 0], [-6, -8], [6, 8]],
@@ -87,7 +88,7 @@ function resize() {
   // window (desktop landscape) uses the compact PANEL_MIN strip instead. Everything else is playfield:
   // TOP view grows the world taller (H); SIDE view keeps 320x240 (its short axis is the world width).
   const tw = SIDE ? H0 : W, base = SIDE ? W : H0, T = vh / (vw / tw); // logical height available at full width
-  PANEL_H = T - base >= PANEL_ROW ? PANEL_ROW : PANEL_MIN;
+  PANEL_H = T - base >= PANEL_ROW ? Math.round(PANEL_ROW * Math.min(1, tw / 320)) : PANEL_MIN; // portrait: the 320-wide design scaled to 240
   H = SIDE ? H0 : Math.max(H0, Math.min(480, Math.floor(T - PANEL_H)));
   SW = SIDE ? H : W; SH = SIDE ? W : H;
   let s = Math.min(vw / SW, vh / (SH + PANEL_H));
@@ -468,7 +469,7 @@ function updatePlay() {
     case 'fight': G.stageT++; runScript(); break;
     case 'warning':
       if (G.phaseT % 40 === 1 && G.phaseT < 160) AU.sfx('warn');
-      if (G.phaseT >= 170) { G.boss = makeBoss(G.stage); G.phase = 'boss'; G.phaseT = 0; AU.play('boss' + STAGES[G.stage].boss, STAGES[G.stage].variant ? 1.06 : 1); }
+      if (G.phaseT >= 170) { G.boss = makeBoss(G.stage); G.phase = 'boss'; G.phaseT = 0; AU.play(bossSong()); }
       break;
     case 'bossdead':
       if (G.phaseT >= 180) {
@@ -832,7 +833,7 @@ function updateGameOver() {
   if (G.continueT < 570 && (hit('start') || touch.tap)) {
     Object.assign(G, { state: 'play', lives: 2, bombs: START_BOMBS, continues: G.continues + 1, score: 0, nextExt: 100000 });
     Object.assign(P, { dead: false, x: W / 2, y: H + 20, entering: true, inv: 180 }); repairShip();
-    AU.play(G.boss ? 'boss' + STAGES[G.stage].boss : STAGES[G.stage].song, G.boss && STAGES[G.stage].variant ? 1.06 : 1);
+    AU.play(G.boss ? bossSong() : STAGES[G.stage].song);
     return;
   }
   if (G.continueT <= 0) { saveHi(); G.state = 'title'; AU.play('title'); }

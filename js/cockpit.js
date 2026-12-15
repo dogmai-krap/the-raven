@@ -282,7 +282,6 @@ function drawInstruments(c, x, y, w, h) {
 }
 
 function drawCockpitPanel(c) {
-  const y0 = SH, h = PANEL_H;
   const lnd = G.state === 'landing' && G.land, L = G.land;
   if (lnd) { // flight attitude from the landing model: descending drops the nose, the horizon rises
     CK.roll += (0 - CK.roll) * 0.1;
@@ -301,15 +300,20 @@ function drawCockpitPanel(c) {
   }
   if (P.hitFlash > 0) P.hitFlash--;
 
-  c.setTransform(RES, 0, 0, RES, 0, 0);
-  c.fillStyle = '#16181c'; c.fillRect(0, y0, SW, h);
-  c.fillStyle = '#404850'; c.fillRect(0, y0, SW, 1);
-  c.fillStyle = '#000'; c.fillRect(0, y0 + 1, SW, 1);
+  // The panel is laid out at the landscape design size (320 wide) and scaled to fit the narrower portrait
+  // width, so the status, canopy and instrument modules look identical in both views. A compact desktop
+  // strip (PANEL_H < COMPACT_H) is drawn 1:1.
+  const k = PANEL_H >= COMPACT_H ? Math.min(1, SW / 320) : 1;
+  const y0 = 0, h = k < 1 ? PANEL_ROW : PANEL_H, SWd = SW / k;
+  c.setTransform(RES * k, 0, 0, RES * k, 0, SH * RES);
+  c.fillStyle = '#16181c'; c.fillRect(0, y0, SWd, h);
+  c.fillStyle = '#404850'; c.fillRect(0, y0, SWd, 1);
+  c.fillStyle = '#000'; c.fillRect(0, y0 + 1, SWd, 1);
   const mod = (x, y, w, h, bg, fn) => {
     c.fillStyle = '#080a0c'; c.fillRect(x - 1, y - 1, w + 2, h + 2);
     c.fillStyle = bg; c.fillRect(x, y, w, h); fn(c, x, y, w, h);
   };
-  const mw = Math.floor((SW - 8) / 3), my = y0 + 3, mh = h - 6;
+  const mw = Math.floor((SWd - 8) / 3), my = y0 + 3, mh = h - 6;
   mod(3, my, mw, mh, '#0c1014', drawStatusModule);
   mod(4 + mw, my, mw, mh, '#000', drawCockpitView);
   mod(5 + 2 * mw, my, mw, mh, '#0c1014', drawInstruments);
