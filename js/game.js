@@ -12,8 +12,8 @@ const STAGES = [
   { name: 'CORAL COAST', song: 's1', bg: 0, boss: 0 },
   { name: 'BIO HIVE', song: 's2', bg: 1, boss: 1 },
   { name: 'ORBITAL CITADEL', song: 's3', bg: 2, boss: 2, land: 'tanker' },
-  { name: 'MAGMA HIVE', song: 's2', bg: 1, boss: 1, tint: '#ff7a58', variant: 1, land: 'tanker' },
-  { name: 'OMEGA CITADEL', song: 's3', bg: 2, boss: 2, tint: '#b890ff', variant: 1 }
+  { name: 'MAGMA HIVE', song: 's4', bg: 1, boss: 1, tint: '#ff7a58', variant: 1, land: 'tanker' },
+  { name: 'OMEGA CITADEL', song: 's5', bg: 2, boss: 2, tint: '#b890ff', variant: 1 }
 ];
 const VULCAN = [null,
   [[-3, 0], [3, 0]],
@@ -468,7 +468,7 @@ function updatePlay() {
     case 'fight': G.stageT++; runScript(); break;
     case 'warning':
       if (G.phaseT % 40 === 1 && G.phaseT < 160) AU.sfx('warn');
-      if (G.phaseT >= 170) { G.boss = makeBoss(G.stage); G.phase = 'boss'; G.phaseT = 0; AU.play('boss'); }
+      if (G.phaseT >= 170) { G.boss = makeBoss(G.stage); G.phase = 'boss'; G.phaseT = 0; AU.play('boss' + STAGES[G.stage].boss, STAGES[G.stage].variant ? 1.06 : 1); }
       break;
     case 'bossdead':
       if (G.phaseT >= 180) {
@@ -832,7 +832,7 @@ function updateGameOver() {
   if (G.continueT < 570 && (hit('start') || touch.tap)) {
     Object.assign(G, { state: 'play', lives: 2, bombs: START_BOMBS, continues: G.continues + 1, score: 0, nextExt: 100000 });
     Object.assign(P, { dead: false, x: W / 2, y: H + 20, entering: true, inv: 180 }); repairShip();
-    AU.play(G.boss ? 'boss' : STAGES[G.stage].song);
+    AU.play(G.boss ? 'boss' + STAGES[G.stage].boss : STAGES[G.stage].song, G.boss && STAGES[G.stage].variant ? 1.06 : 1);
     return;
   }
   if (G.continueT <= 0) { saveHi(); G.state = 'title'; AU.play('title'); }

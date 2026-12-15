@@ -12,61 +12,219 @@ function nfreq(tok) {
 }
 const mel = s => s.trim().split(/\s+/);
 
-// Original compositions (4 bars x 16 steps each).
+// ---------------------------------------------------------------------------
+// Original compositions. Each lead token = one 16th step; 16 steps = one bar.
+// '-' sustains, '.' rests.  Styles were studied from classic arcade-fighter
+// hero themes (heroic fanfare in Mixolydian, stoic minor-key motif with a rising
+// fourth, bright syncopated major riff) -- the melodies themselves are new.
+// chords: type+root, M major / m minor / 7 dominant / d diminished.
+// ---------------------------------------------------------------------------
+const CHT = { M: [0, 4, 7], m: [0, 3, 7], 7: [0, 4, 7, 10], d: [0, 3, 6] };
+const chs = s => s.trim().split(/\s+/).map(x => [+x.slice(1), x[0]]);
+const bars = (...b) => mel(b.join(' '));
+const BASS = {
+  drive:  [1,0,1,0,2,0,1,0,1,0,1,0,2,0,3,0],
+  gallop: [1,0,1,1,1,0,1,1,1,0,1,1,1,0,2,1],
+  sync:   [1,0,0,1,0,0,2,0,1,0,0,1,0,0,3,0],
+  half:   [1,0,2,0,1,0,2,0,1,0,2,0,1,0,3,0]
+};
+const DRUM = {
+  rock:  { k: [0,3,8,10], s: [4,12], h: 2 },
+  drive: { k: [0,4,8,10,12], s: [4,12], h: 1, open: [14] },
+  boss:  { k: [0,2,4,6,8,10,12,14], s: [4,12], h: 1, open: [6,14] },
+  half:  { k: [0,8], s: [], h: 0 }
+};
+
+// ---- STAGE 1  CORAL COAST: bright, syncopated major riff (D major) ----
+const S1A = [
+  'F#5 . . F#5 . . A5 . D6 - - . A5 . . .',
+  'E5 . . E5 . . G5 . C#6 - - . G5 . . .',
+  'D5 . . D5 . . F#5 . B5 - - . F#5 . A5 -',
+  'G5 - - . B5 - - . A5 . G5 . F#5 . E5 .'];
+const S1B = [
+  'B5 . B5 . D6 . B5 . G5 . B5 . D6 - - .',
+  'C#6 . C#6 . E6 . C#6 . A5 . C#6 . E6 - - .',
+  'A5 . A5 . C#6 . A5 . F#5 . A5 . C#6 - B5 -',
+  'D6 - - . B5 - - . F#5 - A5 - B5 - - -'];
+// ---- STAGE 2  BIO HIVE: stoic minor motif, rising fourth then stepwise fall (E minor) ----
+const S2A = [
+  'B4 . E5 . . . G5 . F#5 . E5 . . . B4 .',
+  'B4 . E5 . . . G5 . A5 - - - B5 - - -',
+  'A5 . G5 . E5 . G5 . C5 . E5 . G5 . E5 .',
+  'F#5 - - . A5 - - . D6 - C6 - A5 - F#5 -'];
+const S2B = [
+  'E6 - - . C6 . A5 . E6 - - . C6 . A5 .',
+  'D6 - - . B5 . G5 . D6 - - . B5 . G5 .',
+  'E6 - D6 - C6 - G5 - E5 - G5 - C6 - - -',
+  'D#6 . F#6 . B6 - - - A6 - G#6 - F#6 - D#6 -'];
+// ---- STAGE 3  ORBITAL CITADEL: heroic fanfare, I - bVII - IV (G mixolydian) ----
+const S3A = [
+  'D5 . . D5 G5 - - - - - B5 - D6 - - -',
+  'C5 . . C5 F5 - - - - - A5 - C6 - - -',
+  'G5 . . G5 C6 - - - - - E6 - G6 - - -',
+  'F6 - E6 - D6 - B5 - G5 . B5 . D6 - - -'];
+const S3B = [
+  'B5 - - . E6 - - . G6 - F#6 - E6 - - -',
+  'G5 - - . C6 - - . E6 - D6 - C6 - - -',
+  'D6 - - . G6 - - . B6 - A6 - G6 - - -',
+  'F#6 - E6 - D6 - A5 - D6 . F#6 . A6 - - -'];
+
 const SONGS = {
+  title: {
+    bpm: 112, arp: 'pulse', bass: 'half', drum: 'half',
+    chords: chs('M34 M44 M39 M34 M34 M44 M39 M41'),
+    lead: bars(
+      'F5 . . F5 Bb5 - - - - - D6 - F6 - - -',
+      'Eb5 . . Eb5 Ab5 - - - - - C6 - Eb6 - - -',
+      'Bb5 . . Bb5 Eb6 - - - - - G6 - Bb6 - - -',
+      'Ab6 - G6 - F6 - D6 - Bb5 . D6 . F6 - - -',
+      'F5 . . F5 Bb5 - - - - - D6 - F6 - - -',
+      'Eb6 . Eb6 . D6 . C6 . Bb5 . C6 . Eb6 - - -',
+      'G6 . G6 . F6 . Eb6 . D6 . Eb6 . F6 - - -',
+      'F6 - - . A5 . C6 . F6 - - - - . F5 .')
+  },
   s1: {
-    bpm: 140, roots: [45, 41, 48, 43], kick: [0, 8], hat: true,
-    lead: mel(`E5 - A5 - E5 . C5 . A4 . C5 . E5 - D5 .
-               C5 - F5 - C5 . A4 . F4 . A4 . C5 - D5 .
-               E5 - G5 - C6 - B5 . G5 . E5 . G5 - A5 .
-               B5 - A5 - G5 - D5 . G5 . B5 . D6 - - -`)
+    bpm: 150, arp: 'stab', bass: 'sync', drum: 'rock',
+    chords: chs('M38 M45 m47 M43 M38 M45 m47 745  M43 M45 m42 m47 M43 M45 M38 M45'),
+    lead: bars(...S1A,
+      S1A[0], S1A[1], S1A[2], 'A5 - - . G5 . F#5 . E5 . F#5 . G5 . A5 .',
+      ...S1B,
+      S1B[0], S1B[1], 'D6 - - . F#6 - - . E6 . D6 . A5 . F#5 .', 'E5 . E5 . G5 . A5 . C#6 - - - - . A5 .')
   },
   s2: {
-    bpm: 120, roots: [38, 34, 36, 33], kick: [0, 6, 8], hat: true,
-    lead: mel(`D5 - - - F5 - - - A5 - G5 - F5 - E5 -
-               D5 - - - Bb4 - - - D5 - F5 - Bb5 - A5 -
-               G5 - - - E5 - - - C5 - E5 - G5 - F5 -
-               E5 - - - C#5 - - - A4 - C#5 - E5 - - -`)
+    bpm: 138, arp: 'arp', bass: 'drive', drum: 'drive',
+    chords: chs('m40 m40 M36 M38 m40 M43 M36 747  m45 M43 M36 747 m45 M43 M41 747'),
+    lead: bars(...S2A,
+      S2A[0], 'D5 . G5 . . . B5 . A5 . G5 . . . D5 .', 'E5 . G5 . C6 . B5 . G5 . E5 . G5 . C6 .',
+      'B5 - A5 - G#5 - F#5 - D#5 . F#5 . B5 - - -',
+      ...S2B,
+      S2B[0], S2B[1], 'A5 . C6 . F6 - - . E6 . D6 . C6 . A5 .', 'B5 . B5 . D#6 . F#6 . B6 - - - - - - -')
   },
   s3: {
-    bpm: 156, roots: [40, 36, 38, 35], kick: [0, 4, 8, 12], hat: true,
-    lead: mel(`E5 . E5 . G5 . B5 . E6 - D6 . B5 . G5 .
-               C6 . G5 . E5 . G5 . C6 - B5 . G5 . E5 .
-               D6 . A5 . F#5 . A5 . D6 - C6 . A5 . F#5 .
-               B5 - - - F#5 - - - D#5 - F#5 - B5 - - -`)
+    bpm: 132, arp: 'pulse', bass: 'drive', drum: 'drive',
+    chords: chs('M43 M41 M48 M43 M43 M41 M48 M38  m40 M48 M43 M38 m40 M48 M38 M43'),
+    lead: bars(...S3A,
+      S3A[0], S3A[1], 'E6 - - . G6 - - . E6 - C6 - G5 - - -', 'A5 . A5 . D6 - - . C6 . B5 . A5 . F#5 .',
+      ...S3B,
+      'E6 . E6 . G6 . B6 . A6 - G6 - E6 - - -', 'C6 . C6 . E6 . G6 . F6 - E6 - C6 - - -',
+      'D6 . D6 . F#6 . A6 . B6 - A6 - F#6 - D6 -', 'G6 - - - - - - - D6 . D6 . D6 - - .')
   },
-  boss: {
-    bpm: 168, roots: [40, 41, 40, 39], kick: [0, 4, 8, 10, 12], hat: true,
-    lead: mel(`E5 . B4 . E5 . F5 . E5 . B4 . G5 . F5 .
-               F5 . C5 . F5 . G5 . F5 . C5 . A5 . G5 .
-               E5 . B4 . E5 . F5 . E5 . B4 . G5 . F5 .
-               D#5 . B4 . D#5 . F#5 . A5 . F#5 . D#5 . B4 .`)
+  // ---- STAGE 4  MAGMA HIVE: harder minor, flat-two menace (C minor), 16th gallop bass ----
+  s4: {
+    bpm: 152, arp: 'arp', bass: 'gallop', drum: 'drive',
+    chords: chs('m36 M37 m36 M34 m36 M44 M34 743  m41 M44 M39 M43 m41 M37 743 m36'),
+    lead: bars(
+      'G4 . C5 . Eb5 . G5 . F5 . Eb5 . C5 . G4 .',
+      'Ab4 . Db5 . F5 . Ab5 . G5 . F5 . Db5 . Ab4 .',
+      'G4 . C5 . Eb5 . G5 . C6 - - - B5 - - -',
+      'Bb5 - A5 - G5 - F5 - D5 . F5 . Bb5 - - -',
+      'G4 . C5 . Eb5 . G5 . F5 . Eb5 . C5 . G4 .',
+      'Eb5 . Ab5 . C6 . Eb6 . D6 . C6 . Ab5 . Eb5 .',
+      'D5 . F5 . Bb5 . D6 . C6 . Bb5 . F5 . D5 .',
+      'B5 . D6 . G6 - - . F6 - Eb6 - D6 - B5 -',
+      'C6 - - . F6 - - . Ab6 - G6 - F6 - C6 -',
+      'C6 - - . Eb6 - - . Ab6 - G6 - Eb6 - C6 -',
+      'Bb5 . Eb6 . G6 . Bb6 . Ab6 - G6 - Eb6 - - -',
+      'D6 . G6 . B6 - - . D6 . B5 . G5 . D5 .',
+      'C6 - - . F6 - - . Ab6 - G6 - F6 - C6 -',
+      'F6 - - . Ab6 - - . Db6 - F6 - Ab6 - - -',
+      'G5 . B5 . D6 . F6 . G6 . F6 . D6 . B5 .',
+      'C6 - - - - - - - G5 . G5 . C6 - - .')
+  },
+  // ---- STAGE 5  OMEGA CITADEL: grand finale, minor fanfare to a major lift (D minor) ----
+  s5: {
+    bpm: 160, arp: 'pulse', bass: 'gallop', drum: 'drive',
+    chords: chs('m38 M46 M48 m38 m38 M46 745 745  m43 M41 M46 745 m43 M41 745 m38'),
+    lead: bars(
+      'A4 . . A4 D5 - - - - - F5 - A5 - - -',
+      'Bb4 . . Bb4 D5 - - - - - F5 - Bb5 - - -',
+      'C5 . . C5 E5 - - - - - G5 - C6 - - -',
+      'D6 - C6 - A5 - F5 - A5 . D6 . F6 - - -',
+      'F6 . F6 . E6 . D6 . C6 . D6 . E6 - - -',
+      'D6 . D6 . C6 . Bb5 . A5 . Bb5 . C6 - - -',
+      'E6 . E6 . A6 - - . G6 . F6 . E6 . C#6 .',
+      'A5 . C#6 . E6 . A6 . G6 - E6 - C#6 - A5 -',
+      'D6 - - . G6 - - . Bb6 - A6 - G6 - D6 -',
+      'C6 - - . F6 - - . A6 - G6 - F6 - C6 -',
+      'D6 . F6 . Bb6 - - . A6 . G6 . F6 . D6 .',
+      'E6 - - . A6 - - . G6 . E6 . C#6 . E6 .',
+      'Bb6 . Bb6 . A6 . G6 . F6 . G6 . A6 - - -',
+      'A6 . A6 . G6 . F6 . E6 . F6 . G6 - - -',
+      'A6 . G6 . F6 . E6 . D6 . C#6 . E6 . A5 .',
+      'D6 - - - - - - - A5 . A5 . D6 - - .')
+  },
+  // ---- BOSS THEMES (one per boss design) ----
+  boss0: {  // Iron Leviathan: relentless E phrygian
+    bpm: 168, arp: 'pulse', bass: 'gallop', drum: 'boss',
+    chords: chs('m40 M41 m40 M41 m40 M43 M41 747'),
+    lead: bars(
+      'E5 E5 . B4 E5 . G5 . F5 . E5 . B4 . E5 .',
+      'F5 F5 . C5 F5 . A5 . G5 . F5 . C5 . F5 .',
+      'E5 E5 . B4 E5 . G5 . B5 - - . G5 . E5 .',
+      'C6 - - . A5 - - . F5 . A5 . C6 - B5 -',
+      'E5 E5 . B4 E5 . G5 . F5 . E5 . B4 . E5 .',
+      'G5 G5 . D5 G5 . B5 . A5 . G5 . D5 . G5 .',
+      'A5 - G5 - F5 - E5 - F5 . G5 . A5 - - -',
+      'B5 . A5 . G#5 . F#5 . D#5 . F#5 . B5 - - -')
+  },
+  boss1: {  // Hive Queen: creeping A minor / diminished
+    bpm: 172, arp: 'arp', bass: 'gallop', drum: 'boss',
+    chords: chs('m45 m45 d47 740 m45 M41 d47 740'),
+    lead: bars(
+      'A5 . . A5 . C6 . B5 . A5 . E5 . A5 . .',
+      'A5 . . A5 . C6 . E6 . D6 . C6 . B5 . A5',
+      'B5 . . B5 . D6 . F6 . E6 . D6 . C6 . B5',
+      'G#5 . B5 . E6 - - . D6 . B5 . G#5 - - -',
+      'E6 . E6 . D6 . C6 . B5 . C6 . D6 . E6 .',
+      'F6 . F6 . E6 . D6 . C6 . D6 . E6 . F6 .',
+      'D6 . F6 . B6 - - . A6 . F6 . D6 . B5 .',
+      'E6 - - . G#5 . B5 . E6 . G#6 . E6 - - -')
+  },
+  boss2: {  // Overmind Citadel: epic G minor with brass stabs
+    bpm: 176, arp: 'pulse', bass: 'gallop', drum: 'boss',
+    chords: chs('m43 M39 M46 M38 m43 M39 m36 738'),
+    lead: bars(
+      'D5 D5 . D5 G5 - - . Bb5 - - . D6 - - -',
+      'Eb5 Eb5 . Eb5 G5 - - . Bb5 - - . Eb6 - - -',
+      'D5 D5 . D5 F5 - - . Bb5 - - . D6 - - -',
+      'F#5 . A5 . D6 - - . C6 . A5 . F#5 . D5 .',
+      'G6 - F6 - D6 - Bb5 - G5 . Bb5 . D6 - - -',
+      'Eb6 - D6 - Bb5 - G5 - Eb5 . G5 . Bb5 - - -',
+      'C6 . Eb6 . G6 - - . F6 . Eb6 . D6 . C6 .',
+      'D6 . F#6 . A6 - - . G6 . F#6 . D6 - - -')
   },
   shop: {
-    bpm: 110, roots: [48, 45, 41, 43], kick: [0], hat: false, wave: 'triangle',
+    bpm: 110, arp: 'arp', bass: 'half', drum: null, wave: 'triangle',
+    chords: chs('M48 m45 M41 M43'),
     lead: mel(`C5 - E5 - G5 - E5 - C5 - E5 - G5 - - -
                A4 - C5 - E5 - C5 - A4 - C5 - E5 - - -
                F4 - A4 - C5 - A4 - F4 - A4 - C5 - - -
                G4 - B4 - D5 - F5 - E5 - D5 - B4 - - -`)
   }
 };
-SONGS.title = SONGS.s1;
 
 const AU = {
-  ctx: null, muted: false, song: null, step: 0, nextT: 0, lastShot: 0, pending: null,
+  ctx: null, tempo: 1, pmul: 1, muted: false, song: null, step: 0, nextT: 0, lastShot: 0, pending: null,
   init() {
     if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
     const c = this.ctx = new AC();
     this.master = c.createGain(); this.master.gain.value = this.muted ? 0 : 0.6; this.master.connect(c.destination);
-    this.mus = c.createGain(); this.mus.gain.value = 0.45; this.mus.connect(this.master);
+    this.mus = c.createGain(); this.mus.gain.value = 0.5;
+    const cp = this.comp = c.createDynamicsCompressor();
+    cp.threshold.value = -20; cp.knee.value = 12; cp.ratio.value = 4; cp.attack.value = 0.004; cp.release.value = 0.2;
+    this.mus.connect(cp); cp.connect(this.master);
+    this.lbus = c.createGain(); this.lbus.connect(this.mus);
+    this.dly = c.createDelay(1); const fb = c.createGain(), wet = c.createGain();
+    fb.gain.value = 0.28; wet.gain.value = 0.2;
+    this.lbus.connect(this.dly); this.dly.connect(fb); fb.connect(this.dly); this.dly.connect(wet); wet.connect(this.mus);
     this.fx = c.createGain(); this.fx.gain.value = 0.7; this.fx.connect(this.master);
     const buf = c.createBuffer(1, c.sampleRate, c.sampleRate), d = buf.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     this.nbuf = buf;
     setInterval(() => this.tick(), 25);
-    if (this.pending) this.play(this.pending);
+    if (this.pending) this.play(this.pending, this.pmul || 1);
   },
   toggleMute() { this.muted = !this.muted; if (this.master) this.master.gain.value = this.muted ? 0 : 0.6; },
   tone(f, dur, type = 'square', vol = 0.1, slide = 0, dest, when) {
@@ -118,36 +276,84 @@ const AU = {
       case 'start': [392, 523, 659, 784].forEach((f, i) => this.tone(f, 0.1, 'square', 0.08, 0, null, t + i * 0.08)); break;
     }
   },
-  play(name) {
-    this.pending = name;
+  play(name, mul = 1) {
+    this.pending = name; this.pmul = mul;
     if (!this.ctx) return;
     this.song = SONGS[name] || null; this.step = 0; this.nextT = this.ctx.currentTime + 0.06;
+    this.tempo = mul;
+    if (this.song) this.dly.delayTime.value = 60 / (this.song.bpm * mul) * 0.75;
   },
   stop() { this.song = null; this.pending = null; },
   tick() {
     const c = this.ctx; if (!c || !this.song) return;
-    const s = this.song, sd = 60 / s.bpm / 4;
+    const s = this.song, sd = 60 / (s.bpm * (this.tempo || 1)) / 4;
     if (this.nextT < c.currentTime - 0.2) this.nextT = c.currentTime + 0.02; // tab was hidden
     while (this.nextT < c.currentTime + 0.15) {
       this.playStep(s, this.step, this.nextT, sd);
       this.nextT += sd; this.step = (this.step + 1) % s.lead.length;
     }
   },
+  // lead voice: attack/decay envelope, delayed vibrato, detuned double
+  leadNote(f, dur, t, wave) {
+    const c = this.ctx, d = Math.max(dur, 0.1);
+    const g = c.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(0.075, t + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.05, t + 0.09);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+    g.connect(this.lbus);
+    const mk = (fr, type, vol) => {
+      const o = c.createOscillator(), v = c.createGain();
+      o.type = type; o.frequency.value = fr; v.gain.value = vol;
+      o.connect(v); v.connect(g); o.start(t); o.stop(t + d + 0.02); return o;
+    };
+    const o1 = mk(f, wave, 1);
+    mk(f * 1.007, 'square', 0.4);
+    if (d > 0.25) {
+      const l = c.createOscillator(), lg = c.createGain();
+      l.frequency.value = 5.5; lg.gain.setValueAtTime(0, t);
+      lg.gain.linearRampToValueAtTime(f * 0.009, t + Math.min(0.3, d));
+      l.connect(lg); lg.connect(o1.frequency); l.start(t); l.stop(t + d + 0.02);
+    }
+  },
   playStep(s, st, t, sd) {
-    const i = st % 16, bar = Math.floor(st / 16), L = s.lead.length;
-    const tok = s.lead[st];
+    const i = st % 16, bar = Math.floor(st / 16), tok = s.lead[st], L = s.lead.length;
+    const ch = s.chords[bar % s.chords.length], tones = CHT[ch[1]];
+    let r = ch[0]; while (r < 38) r += 12; while (r > 49) r -= 12;
+    const base = 60 + (ch[0] % 12);
     if (tok !== '-' && tok !== '.') {
       let n = 1; while (n < 16 && s.lead[(st + n) % L] === '-') n++;
-      const f = nfreq(tok);
-      this.tone(f, n * sd * 0.92, s.wave || 'square', 0.055, 0, this.mus, t);
-      this.tone(f * 1.006, n * sd * 0.9, 'square', 0.02, 0, this.mus, t + 0.015); // Amiga-ish chorus
+      this.leadNote(nfreq(tok), n * sd * 0.94, t, s.wave || 'square');
     }
-    if (i % 2 === 0) {
-      const r = s.roots[bar % s.roots.length] + (i % 4 === 2 ? 12 : 0);
-      this.tone(mfreq(r), sd * 1.8, 'triangle', 0.22, 0, this.mus, t);
+    // harmony voice
+    if (s.arp === 'arp') {
+      const k = [0, 1, 2, 1][i & 3] % tones.length;
+      this.tone(mfreq(base + tones[k]), sd * 0.8, 'square', 0.028, 0, this.mus, t);
+    } else if (s.arp === 'stab') {
+      if (i === 2 || i === 6 || i === 10 || i === 14) tones.slice(0, 3).forEach(x => this.tone(mfreq(base + x), sd * 1.5, 'square', 0.03, 0, this.mus, t));
+    } else if (s.arp === 'pulse') {
+      if (i % 2 === 0) tones.slice(0, 3).forEach(x => this.tone(mfreq(base + x - 12), sd * 1.4, 'sawtooth', 0.02, 0, this.mus, t));
     }
-    if (s.kick.includes(i)) this.tone(140, 0.14, 'sine', 0.45, 35, this.mus, t);
-    if (i === 4 || i === 12) this.noise(0.12, 0.14, 1800, this.mus, t, 'bandpass');
-    if (s.hat && i % 2 === 1) this.noise(0.03, 0.04, 7000, this.mus, t, 'highpass');
+    // bass
+    const bp = BASS[s.bass || 'drive'], bv = bp[i];
+    if (bv) {
+      const off = bv === 2 ? 12 : bv === 3 ? 7 : 0, bd = sd * (bp[(i + 1) & 15] ? 0.9 : 1.8), bf = mfreq(r + off);
+      this.tone(bf, bd, 'triangle', 0.22, 0, this.mus, t);
+      this.tone(bf, bd, 'sawtooth', 0.055, 0, this.mus, t);
+    }
+    // drums with a fill every 4th bar and a crash on the downbeat
+    const dr = s.drum && DRUM[s.drum];
+    if (!dr) return;
+    const fill = (bar & 3) === 3 && i >= 12 && s.drum !== 'half';
+    if (dr.k.includes(i)) this.tone(150, 0.14, 'sine', 0.45, 35, this.mus, t);
+    if (fill) {
+      if (i < 14) this.tone(i === 12 ? 200 : 155, 0.14, 'sine', 0.32, 80, this.mus, t);
+      else { this.noise(0.12, 0.16, 1800, this.mus, t, 'bandpass'); this.tone(200, 0.08, 'triangle', 0.08, 120, this.mus, t); }
+    } else if (dr.s.includes(i)) {
+      this.noise(0.12, 0.15, 1800, this.mus, t, 'bandpass'); this.tone(200, 0.08, 'triangle', 0.08, 120, this.mus, t);
+    }
+    if (dr.open && dr.open.includes(i)) this.noise(0.16, 0.05, 7500, this.mus, t, 'highpass');
+    else if (dr.h && i % dr.h === (dr.h === 1 ? 0 : 1 % dr.h) && !fill) this.noise(0.03, (i & 1) ? 0.03 : 0.045, 7000, this.mus, t, 'highpass');
+    if (i === 0 && (bar & 3) === 0 && s.drum !== 'half') this.noise(0.6, 0.12, 5000, this.mus, t, 'highpass');
   }
 };
