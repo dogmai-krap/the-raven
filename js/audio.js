@@ -245,6 +245,17 @@ const AU = {
     this.dly = c.createDelay(1); const fb = c.createGain(), wet = c.createGain();
     fb.gain.value = 0.28; wet.gain.value = 0.2;
     this.lbus.connect(this.dly); this.dly.connect(fb); fb.connect(this.dly); this.dly.connect(wet); wet.connect(this.mus);
+    // electric-guitar amp sim: highpass -> tanh distortion (4x oversampled) -> mid boost -> speaker-cab lowpass
+    const curve = new Float32Array(1024);
+    for (let i = 0; i < 1024; i++) { const x = i / 512 - 1; curve[i] = Math.tanh(x * 4 + 0.12) - Math.tanh(0.12); }
+    const amp = (dest, vol) => {
+      const inp = c.createGain(), hp = c.createBiquadFilter(), sh = c.createWaveShaper(), pk = c.createBiquadFilter(), lp = c.createBiquadFilter(), out = c.createGain();
+      hp.type = 'highpass'; hp.frequency.value = 110; sh.curve = curve; sh.oversample = '4x';
+      pk.type = 'peaking'; pk.frequency.value = 1900; pk.Q.value = 0.9; pk.gain.value = 5;
+      lp.type = 'lowpass'; lp.frequency.value = 4800; lp.Q.value = 0.7; out.gain.value = vol;
+      inp.connect(hp); hp.connect(sh); sh.connect(pk); pk.connect(lp); lp.connect(out); out.connect(dest); return inp;
+    };
+    this.ampL = amp(this.lbus, 0.16); this.ampR = amp(this.mus, 0.13);
     this.fx = c.createGain(); this.fx.gain.value = 0.7; this.fx.connect(this.master);
     const buf = c.createBuffer(1, c.sampleRate, c.sampleRate), d = buf.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -342,6 +353,37 @@ const AU = {
       l.connect(lg); lg.connect(o1.frequency); l.start(t); l.stop(t + d + 0.02);
     }
   },
+  // distorted guitar lead: scooped pick attack, sustain, delayed vibrato
+  guitarLead(f, dur, t) {
+    const c = this.ctx, d = Math.max(dur, 0.12), g = c.createGain();
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.55, t + 0.004);
+    g.gain.exponentialRampToValueAtTime(0.38, t + 0.12);
+    g.gain.setValueAtTime(0.38, t + Math.max(0.12, d - 0.05)); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+    g.connect(this.ampL);
+    const oscs = [['sawtooth', f, 1], ['square', f * 1.004, 0.35]].map(([type, fr, v]) => {
+      const o = c.createOscillator(), vg = c.createGain();
+      o.type = type; o.frequency.setValueAtTime(fr * 0.972, t); o.frequency.exponentialRampToValueAtTime(fr, t + 0.045);
+      vg.gain.value = v; o.connect(vg); vg.connect(g); o.start(t); o.stop(t + d + 0.02); return o;
+    });
+    if (d > 0.25) {
+      const l = c.createOscillator(), lg = c.createGain();
+      l.frequency.value = 5.5; lg.gain.setValueAtTime(0, t); lg.gain.linearRampToValueAtTime(f * 0.011, t + Math.min(0.3, d));
+      l.connect(lg); oscs.forEach(o => lg.connect(o.frequency)); l.start(t); l.stop(t + d + 0.02);
+    }
+    this.noise(0.02, 0.05, 3200, this.mus, t, 'bandpass'); // pick noise
+  },
+  // power chord (root + fifth + octave); ring=false is a palm-muted chug
+  powerChord(r, dur, t, ring) {
+    const c = this.ctx, g = c.createGain();
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.5, t + 0.003);
+    if (ring) { g.gain.exponentialRampToValueAtTime(0.3, t + 0.2); g.gain.setValueAtTime(0.3, t + Math.max(0.2, dur - 0.05)); }
+    g.gain.exponentialRampToValueAtTime(0.0001, t + (ring ? dur : Math.min(dur, 0.1)));
+    g.connect(this.ampR);
+    [r + 12, r + 19, r + 24].forEach((m, i) => {
+      const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.value = mfreq(m) * (i === 1 ? 1.003 : 1);
+      o.connect(g); o.start(t); o.stop(t + dur + 0.02);
+    });
+  },
   playStep(s, st, t, sd) {
     const i = st % 16, bar = Math.floor(st / 16), tok = s.lead[st], L = s.lead.length;
     const ch = s.chords[bar % s.chords.length], tones = CHT[ch[1]];
@@ -349,16 +391,18 @@ const AU = {
     const base = 60 + (ch[0] % 12);
     if (tok !== '-' && tok !== '.') {
       let n = 1; while (n < 16 && s.lead[(st + n) % L] === '-') n++;
-      this.leadNote(nfreq(tok), n * sd * 0.94, t, s.wave || 'square');
+      if (s.wave) this.leadNote(nfreq(tok), n * sd * 0.94, t, s.wave); else this.guitarLead(nfreq(tok), n * sd * 0.94, t);
     }
     // harmony voice
     if (s.arp === 'arp') {
       const k = [0, 1, 2, 1][i & 3] % tones.length;
       this.tone(mfreq(base + tones[k]), sd * 0.8, 'square', 0.028, 0, this.mus, t);
     } else if (s.arp === 'stab') {
-      if (i === 2 || i === 6 || i === 10 || i === 14) tones.slice(0, 3).forEach(x => this.tone(mfreq(base + x), sd * 1.5, 'square', 0.03, 0, this.mus, t));
+      if (!s.wave && (i === 2 || i === 6 || i === 10 || i === 14)) this.powerChord(r, sd * 2.2, t, true);
+      else if (i === 2 || i === 6 || i === 10 || i === 14) tones.slice(0, 3).forEach(x => this.tone(mfreq(base + x), sd * 1.5, 'square', 0.03, 0, this.mus, t));
     } else if (s.arp === 'pulse') {
-      if (i % 2 === 0) tones.slice(0, 3).forEach(x => this.tone(mfreq(base + x - 12), sd * 1.4, 'sawtooth', 0.02, 0, this.mus, t));
+      if (i % 2 === 0 && !s.wave) this.powerChord(r, i % 4 === 0 ? sd * 1.7 : sd * 0.9, t, i % 8 === 0);
+      else if (i % 2 === 0) tones.slice(0, 3).forEach(x => this.tone(mfreq(base + x - 12), sd * 1.4, 'sawtooth', 0.02, 0, this.mus, t));
     }
     // bass
     const bp = BASS[s.bass || 'drive'], bv = bp[i];
