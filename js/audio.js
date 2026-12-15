@@ -193,6 +193,32 @@ const SONGS = {
       'C6 . Eb6 . G6 - - . F6 . Eb6 . D6 . C6 .',
       'D6 . F#6 . A6 - - . G6 . F#6 . D6 - - -')
   },
+  boss3: {  // Magma Hive Queen: F phrygian-dominant, furious
+    bpm: 184, arp: 'arp', bass: 'gallop', drum: 'boss',
+    chords: chs('m41 M42 m41 M42 m41 M44 M42 736'),
+    lead: bars(
+      'F5 F5 . C5 F5 . Ab5 . G5 . F5 . C5 . F5 .',
+      'Gb5 Gb5 . Db5 Gb5 . Bb5 . Ab5 . Gb5 . Db5 . Gb5 .',
+      'F5 F5 . C5 F5 . Ab5 . C6 - - . Ab5 . F5 .',
+      'Db6 - - . Bb5 - - . Gb5 . Bb5 . Db6 - C6 -',
+      'F6 . F6 . Eb6 . Db6 . C6 . Db6 . Eb6 . F6 .',
+      'Eb6 . Eb6 . Db6 . C6 . Ab5 . C6 . Eb6 - - -',
+      'Gb6 - F6 - Eb6 - Db6 - Bb5 . Db6 . Gb6 - - -',
+      'E5 . G5 . Bb5 . C6 . E6 - - . C6 . G5 .')
+  },
+  boss4: {  // Omega Overmind: final showdown, D minor, relentless fanfare
+    bpm: 188, arp: 'pulse', bass: 'gallop', drum: 'boss',
+    chords: chs('m38 M46 M48 745 m38 M46 m43 745'),
+    lead: bars(
+      'D5 D5 . D5 A5 - - . D6 - - . F6 - - -',
+      'Bb4 Bb4 . Bb4 F5 - - . Bb5 - - . D6 - - -',
+      'C5 C5 . C5 G5 - - . C6 - - . E6 - - -',
+      'C#6 . E6 . A6 - - . G6 . E6 . C#6 . A5 .',
+      'A6 - G6 - F6 - E6 - D6 . F6 . A6 - - -',
+      'Bb6 - A6 - G6 - F6 - D6 . F6 . Bb6 - - -',
+      'D6 . G6 . Bb6 - - . A6 . G6 . F6 . D6 .',
+      'E6 . E6 . G6 . A6 . C#6 . E6 . A6 - - -')
+  },
   shop: {
     bpm: 110, arp: 'arp', bass: 'half', drum: null, wave: 'triangle',
     chords: chs('M48 m45 M41 M43'),
