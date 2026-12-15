@@ -1,6 +1,6 @@
 # THE RAVEN — vertical shooter (prototype)
 
-An **original** vertical-scrolling shooter inspired by the Raiden family, with Xenon 2 / Amiga flavour
+An **original** vertical-scrolling shooter inspired by the Amiga flavour
 (a biomechanical stage, a shop between stages, copper bars, chorus chiptunes).
 HTML5 Canvas + plain JavaScript, no dependencies. Logical resolution 240x320 (portrait), integer-scaled.
 
