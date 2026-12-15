@@ -3,7 +3,8 @@
 // Low-level 8-bit graphics helpers: palette, ASCII sprites, pixel primitives,
 // bitmap font. Logical screen is 240x320 (portrait, phone friendly).
 // ---------------------------------------------------------------------------
-const W = 240, H = 320, TS = 16;
+const W = 240, H0 = 320, TS = 16;
+let H = H0; // world height: 320, or taller in TOP view on tall screens (resize() fills the display)
 // View mode. The simulation always runs in portrait coordinates (W x H, forward = -y).
 // SIDE view draws that world rotated 90 degrees onto a 320x240 screen (forward = right).
 let SIDE = false, SW = W, SH = H;

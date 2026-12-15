@@ -3,8 +3,8 @@
 // Cockpit panel under the playfield: damage status (left), canopy view (centre),
 // artificial horizon + altimeter (right). Also the ship damage model helpers.
 // ---------------------------------------------------------------------------
-let PANEL_H = 58; // grows on tall screens so the canvas fills the whole display (see resize())
-const PANEL_MIN = 58;
+let PANEL_H = 29; // half of the old panel; the freed height goes to the playfield (see resize())
+const PANEL_MIN = 29, PANEL_OLD_MIN = 58, STAT_H = 52, COMPACT_H = 44;
 const ZONES = ['eng', 'gun', 'lw', 'rw'];
 const ZONE_NAME = { eng: 'ENG', gun: 'GUN', lw: 'L-W', rw: 'R-W' };
 const CK = { roll: 0, pitch: 0, lastY: null, alt: 0 };
@@ -30,6 +30,18 @@ function zoneColor(v) {
 
 function drawStatusModule(c, x, y, w, h) {
   const hp = Math.max(0, Math.round(P.hp));
+  if (h < COMPACT_H) { // compact strip: hull text, four zone pips, hull bar
+    text(c, 'HULL ' + hp + '%', x + 3, y + 2, hp > 50 ? '#bcbcbc' : (hp > 25 ? '#fcd800' : (blink(10) ? '#fc7460' : '#d82800')));
+    const pw = Math.floor((w - 12) / 4);
+    ZONES.forEach((k, i) => {
+      const px = x + 3 + i * (pw + 2), v = P.zones[k];
+      c.fillStyle = '#202020'; c.fillRect(px, y + 10, pw, 4);
+      c.fillStyle = zoneColor(v); c.fillRect(px, y + 10, Math.round(pw * (1 - v)), 4);
+    });
+    c.fillStyle = '#202020'; c.fillRect(x + 3, y + h - 6, w - 6, 4);
+    c.fillStyle = hp > 50 ? '#58d854' : (hp > 25 ? '#fcd800' : '#d82800'); c.fillRect(x + 3, y + h - 6, Math.round((w - 6) * hp / 100), 4);
+    return;
+  }
   text(c, 'HULL ' + hp + '%', x + 3, y + 3, hp > 50 ? '#bcbcbc' : (hp > 25 ? '#fcd800' : (blink(10) ? '#fc7460' : '#d82800')));
   // zone list
   ZONES.forEach((k, i) => {
@@ -63,8 +75,87 @@ function drawHorizon(c, cx, cy, r, roll, pitch, pal, stars) {
   c.restore();
 }
 
+
+// ---- forward contacts: silhouettes sized by the unit's real extent -------------------------
+// Apparent size = unit span x perspective (70 / (distance + 30)), so a boss (~110 wide) fills the
+// canopy as it closes in while a dart (~15 wide) stays a speck.  Shapes are drawn in [-1,1] space.
+const CT_DOT = { dart: '#d82800', saucer: '#9ca4b0', gunship: '#9ca4b0', carrier: '#8c94a0', spore: '#58d854', sweeper: '#b0b8c4',
+  mine: '#7c7c7c', boss0: '#9ca4b0', boss1: '#b800bc', boss2: '#586070', bullet: '#fcd800' };
+function drawContact(c, type, sx, sy, pw, ph) {
+  if (pw < 4.5) { // too far to see detail: outlined dot
+    const w = Math.max(1, Math.round(pw)), h = Math.max(1, Math.round(ph));
+    c.fillStyle = '#000'; c.fillRect(Math.round(sx - w / 2) - 1, Math.round(sy - h / 2) - 1, w + 2, h + 2);
+    c.fillStyle = CT_DOT[type] || '#fff'; c.fillRect(Math.round(sx - w / 2), Math.round(sy - h / 2), w, h);
+    return;
+  }
+  const hw = pw / 2, hh = ph / 2, X = u => Math.round(sx + u * hw), Y = v => Math.round(sy + v * hh);
+  const poly = (pts, col) => { c.fillStyle = col; c.beginPath(); pts.forEach((p, i) => i ? c.lineTo(X(p[0]), Y(p[1])) : c.moveTo(X(p[0]), Y(p[1]))); c.closePath(); c.fill(); };
+  const rect = (u0, v0, u1, v1, col) => { c.fillStyle = col; c.fillRect(X(u0), Y(v0), Math.max(1, X(u1) - X(u0)), Math.max(1, Y(v1) - Y(v0))); };
+  const oval = (u, v, ru, rv, col) => { c.fillStyle = col; c.beginPath(); c.ellipse(X(u), Y(v), Math.max(0.6, ru * hw), Math.max(0.6, rv * hh), 0, 0, Math.PI * 2); c.fill(); };
+  switch (type) {
+    case 'dart': poly([[0, -1], [1, 0.8], [0.3, 0.35], [0, 0.9], [-0.3, 0.35], [-1, 0.8]], '#d82800'); rect(-0.12, -0.5, 0.12, 0.6, '#fc9838'); break;
+    case 'saucer': oval(0, 0.25, 1, 0.5, '#7c8490'); oval(0, -0.1, 0.5, 0.6, '#3cbcfc'); rect(-0.9, 0.2, 0.9, 0.32, '#c8d0dc'); break;
+    case 'gunship': poly([[-1, 0.25], [-0.4, -0.25], [0.4, -0.25], [1, 0.25], [0.5, 0.7], [-0.5, 0.7]], '#6c7480');
+      poly([[0, -1], [0.3, 0.7], [-0.3, 0.7]], '#b0b8c4'); rect(-0.8, 0.2, -0.55, 0.7, '#fcd800'); rect(0.55, 0.2, 0.8, 0.7, '#fcd800'); oval(0, -0.2, 0.12, 0.25, '#3cbcfc'); break;
+    case 'carrier': rect(-1, -0.4, 1, 0.55, '#505860'); rect(-1, -0.4, 1, -0.2, '#8c94a0'); rect(-0.5, 0, 0.5, 0.45, '#181c20'); rect(-0.92, 0.1, -0.78, 0.25, '#d82800'); rect(0.78, 0.1, 0.92, 0.25, '#d82800'); break;
+    case 'spore': oval(0, 0, 1, 1, '#2c8c34'); oval(0, 0, 0.7, 0.7, '#58d854'); oval(-0.2, -0.2, 0.2, 0.2, '#c8fc9c'); break;
+    case 'sweeper': poly([[-1, 0], [-0.3, -0.6], [0.3, -0.6], [1, 0], [0.3, 0.55], [-0.3, 0.55]], '#b0b8c4'); rect(-1, -0.12, -0.8, 0.12, '#d82800'); rect(0.8, -0.12, 1, 0.12, '#d82800'); break;
+    case 'mine': oval(0, 0, 0.75, 0.75, '#7c7c7c'); rect(-1, -0.1, 1, 0.1, '#7c7c7c'); rect(-0.1, -1, 0.1, 1, '#7c7c7c'); oval(0, 0, 0.25, 0.25, blink(10) ? '#fc3c28' : '#7c1400'); break;
+    case 'boss0': // IRON LEVIATHAN: armoured hull, twin turrets, bridge, glowing core
+      poly([[-1, 0.1], [-0.82, -0.35], [0.82, -0.35], [1, 0.1], [0.6, 0.85], [-0.6, 0.85]], '#6c7480'); rect(-0.85, -0.5, 0.85, -0.32, '#9ca4b0');
+      oval(-0.62, -0.5, 0.17, 0.3, '#404850'); oval(0.62, -0.5, 0.17, 0.3, '#404850'); rect(-0.66, -1, -0.58, -0.5, '#303840'); rect(0.58, -1, 0.66, -0.5, '#303840');
+      rect(-0.12, -0.85, 0.12, -0.35, '#b0b8c4'); rect(-0.7, 0.2, 0.7, 0.28, '#404850'); oval(0, 0.5, 0.2, 0.25, blink(14) ? '#fc7460' : '#d82800'); break;
+    case 'boss1': // HIVE QUEEN: organic body, glaring eyes, toothed maw
+      oval(0, 0, 1, 0.92, '#6c1c58'); oval(0, -0.1, 0.8, 0.7, '#8c2c78'); rect(-0.08, -1, 0.08, -0.5, '#a83c90');
+      oval(-0.6, -0.2, 0.2, 0.26, '#fcd800'); oval(0.6, -0.2, 0.2, 0.26, '#fcd800'); oval(-0.6, -0.2, 0.07, 0.2, '#300018'); oval(0.6, -0.2, 0.07, 0.2, '#300018');
+      oval(0, 0.5, 0.42, 0.32, '#300018'); for (let t = -3; t <= 3; t += 2) rect(t * 0.1 - 0.04, 0.3, t * 0.1 + 0.04, 0.45, '#fcfcfc'); break;
+    case 'boss2': // OVERMIND CITADEL: station block, railguns, mine pods, cyan core
+      rect(-0.4, -0.55, 0.4, 0.85, '#586070'); rect(-1, 0, -0.4, 0.55, '#404850'); rect(0.4, 0, 1, 0.55, '#404850');
+      rect(-1, 0.1, -0.82, 0.95, '#7c8490'); rect(0.82, 0.1, 1, 0.95, '#7c8490'); oval(-0.52, -0.6, 0.2, 0.28, '#9ca4b0'); oval(0.52, -0.6, 0.2, 0.28, '#9ca4b0');
+      rect(-0.04, -1, 0.04, -0.55, '#b0b8c4'); oval(0, 0.2, 0.26, 0.3, blink(12) ? '#fcfcfc' : '#3cbcfc'); break;
+    default: c.fillStyle = CT_DOT[type] || '#fff'; c.fillRect(X(-1), Y(-1), Math.max(1, pw), Math.max(1, ph));
+  }
+}
+
+// ---- carrier seen from the cockpit on final approach ------------------------------------------
+// Perspective: a point D ahead and e below the eye lands at (cx + u*Fx/D, hy + e*Fy/D).
+function drawCarrierAhead(c, cx, hy, S) {
+  const L = G.land, Fx = 90 * S, Fy = 70 * S, DW = 40;
+  const eye = Math.max(2, DECK_Y - L.py + 1), near = L.cx - L.px, far = near + CARR_LEN;
+  if (far < 5) return; // flown past the bow
+  const nD = Math.max(near, 5);
+  const Y = (e, D) => Math.round(hy + e * Fy / D), X = (u, D) => Math.round(cx + u * Fx / D);
+  if (near > 5) { // stern face + waterline
+    const x0 = X(-DW * 0.92, nD), x1 = X(DW * 0.92, nD), yN = Y(eye, nD), yB = Y(eye + 22, nD);
+    c.fillStyle = '#2c3036'; c.fillRect(x0, yN, Math.max(1, x1 - x0), Math.max(1, yB - yN));
+    c.fillStyle = '#881400'; c.fillRect(x0, yB - 1, Math.max(1, x1 - x0), 1);
+  }
+  c.fillStyle = '#4c5058'; c.beginPath(); // flight deck
+  c.moveTo(X(-DW, nD), Y(eye, nD)); c.lineTo(X(DW, nD), Y(eye, nD)); c.lineTo(X(DW, far), Y(eye, far)); c.lineTo(X(-DW, far), Y(eye, far)); c.closePath(); c.fill();
+  c.strokeStyle = '#9ca4b0'; c.lineWidth = 1; c.beginPath();
+  c.moveTo(X(-DW, nD) + 0.5, Y(eye, nD)); c.lineTo(X(-DW, far) + 0.5, Y(eye, far)); c.moveTo(X(DW, nD) + 0.5, Y(eye, nD)); c.lineTo(X(DW, far) + 0.5, Y(eye, far)); c.stroke();
+  c.fillStyle = '#fcfcfc'; // centre-line dashes
+  for (let j = 0; j < 12; j++) { const D = near + j * 30 + 8; if (D < 6) continue; const y2 = Y(eye, D + 12), y1 = Y(eye, D); c.fillRect(Math.round(cx - Math.max(0.5, 0.6 * Fx / D)), y2, Math.max(1, Math.round(1.2 * Fx / D)), Math.max(1, y1 - y2)); }
+  c.fillStyle = '#fcd800'; // arresting wires
+  for (const w of WIRES) { const D = near + w; if (D > 5) c.fillRect(X(-DW, D), Y(eye, D), Math.max(1, X(DW, D) - X(-DW, D)), 1); }
+  const Dm = near + 230; // island superstructure on the starboard side
+  if (Dm > 6) {
+    const x0 = X(26, Dm), x1 = X(54, Dm), yT = Y(eye - 36, Dm), yB = Y(eye, Dm);
+    c.fillStyle = '#8c94a0'; c.fillRect(x0, yT, Math.max(1, x1 - x0), Math.max(1, yB - yT));
+    c.fillStyle = '#5c646c'; c.fillRect(x0, Y(eye - 12, Dm), Math.max(1, x1 - x0), Math.max(1, yB - Y(eye - 12, Dm)));
+    c.fillStyle = '#3cbcfc'; c.fillRect(x0, yT + 1, Math.max(1, x1 - x0), 1);
+    c.fillStyle = '#b0b8c4'; c.fillRect(Math.round((x0 + x1) / 2), yT - Math.max(1, Math.round(10 * Fy / Dm)), 1, Math.max(1, Math.round(10 * Fy / Dm)));
+  }
+  for (let j = 0; j < 10; j++) { // edge lights: green port / red starboard, chasing
+    const D = near + j * 35 + 6; if (D < 6) continue; const on = ((G.t >> 3) + j) % 4 === 0, y = Y(eye, D);
+    c.fillStyle = on ? '#fcfcfc' : '#58d854'; c.fillRect(X(-DW - 2, D), y, 1, 1);
+    c.fillStyle = on ? '#fcfcfc' : '#d82800'; c.fillRect(X(DW + 2, D), y, 1, 1);
+  }
+}
+
 function drawCockpitView(c, x, y, w, h) {
-  const st = Math.min(2, G.stage | 0), pal = CK_SKY[st];
+  const lnd = G.state === 'landing' && G.land, ref = lnd && G.land.kind === 'refuel';
+  const st = lnd ? 0 : Math.min(2, G.stage | 0), pal = CK_SKY[st], S = w / 77;
   c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip();
   const cx = x + w / 2, cy = y + h / 2, hz = CK.pitch;
   drawHorizon(c, cx, cy, w, CK.roll, hz, pal, st === 2);
@@ -72,27 +163,32 @@ function drawCockpitView(c, x, y, w, h) {
   c.save(); c.translate(cx, cy); c.rotate(CK.roll);
   c.fillStyle = 'rgba(255,255,255,0.25)';
   for (let k = 0; k < 5; k++) { const f = ((k + (G.t * 0.02) % 1) / 5), yy = hz + 2 + f * f * h; c.fillRect(-w, yy, w * 2, 1); }
-  for (let k = -3; k <= 3; k++) c.fillRect(k * f2(w) , hz, 1, 0.5);
+  for (let k = -3; k <= 3; k++) c.fillRect(k * f2(w), hz, 1, 0.5);
   c.restore();
-  // contacts ahead
   const hy = cy + hz;
-  const proj = (ox, oy, size, col) => {
-    const dz = P.y - oy; if (dz < 4 || dz > 300) return;
-    const sc = 1 / (1 + dz / 70), sx = cx + (ox - P.x) * 0.55 * sc * 1.6, sy = hy + 12 * sc - 4, sz = Math.max(1, Math.round(size * sc));
-    c.fillStyle = '#000'; c.fillRect(Math.round(sx - sz / 2) - 1, Math.round(sy - sz / 2) - 1, sz + 2, sz + 2);
-    c.fillStyle = col; c.fillRect(Math.round(sx - sz / 2), Math.round(sy - sz / 2), sz, sz);
-  };
-  for (const e of G.enemies) if (!e.dead && !e.ground && e.y < P.y) proj(e.x, e.y, 9, '#d82800');
-  if (G.boss && !G.boss.dying && G.boss.y != null) proj(G.boss.x, G.boss.y, 20, '#b800bc');
-  for (const b of G.eb) if (b.y < P.y) proj(b.x, b.y, 2, '#fcd800');
+  if (lnd && !ref) drawCarrierAhead(c, cx, hy, S);
+  if (!lnd) { // contacts ahead, far to near
+    const list = [];
+    const place = (ox, oy, spanW, spanH, maxDz, type) => {
+      const dz = P.y - oy; if (dz < 4 || dz > maxDz) return;
+      const k = 70 / (dz + 30), pw = Math.max(1.5, spanW * k * S), ph = Math.max(1.5, spanH * k * S * 0.55);
+      list.push({ dz, type, pw, ph, sx: cx + (ox - P.x) * k * 0.9 * S, sy: hy - 2 + 10 * k * S });
+    };
+    for (const e of G.enemies) if (!e.dead && !e.ground && e.y < P.y) place(e.x, e.y, e.hw * 2, e.hh * 2, 300, e.type);
+    if (G.boss && !G.boss.dying && G.boss.y != null) place(G.boss.x, G.boss.y, G.boss.hw * 2, G.boss.hh * 2, 600, 'boss' + (G.boss.stage | 0));
+    for (const b of G.eb) if (b.y < P.y) place(b.x, b.y, 3, 3, 300, 'bullet');
+    list.sort((a, b) => b.dz - a.dz);
+    for (const o of list) drawContact(c, o.type, o.sx, o.sy, o.pw, o.ph);
+  }
   // HUD reticle
   c.fillStyle = '#58d854'; c.fillRect(cx - 5, cy, 3, 1); c.fillRect(cx + 3, cy, 3, 1); c.fillRect(cx, cy - 5, 1, 3); c.fillRect(cx, cy + 3, 1, 3);
   // canopy frame
+  const fb = h < COMPACT_H ? 2 : 5, fs = Math.max(5, Math.round(w * 0.13));
   c.fillStyle = '#181818';
-  c.beginPath(); c.moveTo(x, y); c.lineTo(x + 10, y); c.lineTo(x, y + h * 0.55); c.fill();
-  c.beginPath(); c.moveTo(x + w, y); c.lineTo(x + w - 10, y); c.lineTo(x + w, y + h * 0.55); c.fill();
-  c.fillRect(x, y + h - 5, w, 5); c.fillRect(cx - 1, y, 2, 4);
-  c.fillStyle = '#404040'; c.fillRect(x, y + h - 6, w, 1);
+  c.beginPath(); c.moveTo(x, y); c.lineTo(x + fs, y); c.lineTo(x, y + h * 0.55); c.fill();
+  c.beginPath(); c.moveTo(x + w, y); c.lineTo(x + w - fs, y); c.lineTo(x + w, y + h * 0.55); c.fill();
+  c.fillRect(x, y + h - fb, w, fb); c.fillRect(cx - 1, y, 2, h < COMPACT_H ? 2 : 4);
+  c.fillStyle = '#404040'; c.fillRect(x, y + h - fb - 1, w, 1);
   // cracked glass
   const hp = P.hp;
   c.fillStyle = 'rgba(255,255,255,0.75)';
@@ -106,7 +202,8 @@ function drawCockpitView(c, x, y, w, h) {
 function f2(w) { return w / 7; }
 
 function drawInstruments(c, x, y, w, h) {
-  const st = Math.min(2, G.stage | 0), r = Math.min(h / 2 - 3, 21), gx = x + r + 3, gy = y + h / 2 - 1;
+  const lnd = G.state === 'landing' && G.land, st = lnd ? 0 : Math.min(2, G.stage | 0);
+  const compact = h < COMPACT_H, r = Math.floor(Math.min(h / 2 - (compact ? 2 : 3), 21)), gx = x + r + 3, gy = y + h / 2 - (compact ? 0 : 1);
   // artificial horizon ball
   c.save(); c.beginPath(); c.arc(gx, gy, r, 0, Math.PI * 2); c.clip();
   drawHorizon(c, gx, gy, r, CK.roll * 1.8, CK.pitch * 1.4, CK_SKY[st], st === 2);
@@ -116,12 +213,19 @@ function drawInstruments(c, x, y, w, h) {
   c.strokeStyle = '#7c7c7c'; c.lineWidth = 1.5; c.beginPath(); c.arc(gx, gy, r, 0, Math.PI * 2); c.stroke();
   c.fillStyle = '#fcd800'; c.fillRect(gx - 8, gy, 5, 1); c.fillRect(gx + 4, gy, 5, 1); c.fillRect(gx - 1, gy - 1, 3, 3);
   c.fillRect(gx - 8, gy, 1, 2); c.fillRect(gx + 8, gy, 1, 2);
+  const alt = CK.alt;
+  if (compact) { // altitude as a plain read-out
+    const tx = gx + r + 6;
+    text(c, 'ALT', tx, y + 3, '#7c7c7c');
+    text(c, String(Math.max(0, Math.round(alt / 10) * 10)), tx, y + 12, '#58d854');
+    return;
+  }
   // altimeter tape
   const tx = gx + r + 5, tw = x + w - tx - 2, th = h - 14, ty = y + 11;
   text(c, 'ALT', tx, y + 2, '#7c7c7c');
   c.fillStyle = '#080c10'; c.fillRect(tx, ty, tw, th);
   c.save(); c.beginPath(); c.rect(tx, ty, tw, th); c.clip();
-  const alt = CK.alt, step = 200, per = 6, mid = ty + th / 2;
+  const step = 200, per = 6, mid = ty + th / 2;
   for (let a = Math.floor((alt - 800) / step) * step; a <= alt + 800; a += step) {
     const yy = Math.round(mid + (alt - a) / step * per);
     const big = a % 1000 === 0;
@@ -136,13 +240,22 @@ function drawInstruments(c, x, y, w, h) {
 
 function drawCockpitPanel(c) {
   const y0 = SH, h = PANEL_H;
-  // smooth flight attitude from player motion
-  if (CK.lastY == null || P.dead) CK.lastY = P.y;
-  const vy = P.y - CK.lastY; CK.lastY = P.y;
-  CK.roll += ((-(P.bank || 0) * 0.28) - CK.roll) * 0.1;
-  CK.pitch += (Math.max(-10, Math.min(10, vy * 3)) - CK.pitch) * 0.1;
-  const base = [4000, 1500, 60000][Math.min(2, G.stage | 0)];
-  CK.alt += (base + (H - P.y) * 14 + Math.sin(G.t * 0.02) * 40 - CK.alt) * 0.08;
+  const lnd = G.state === 'landing' && G.land, L = G.land;
+  if (lnd) { // flight attitude from the landing model: descending drops the nose, the horizon rises
+    CK.roll += (0 - CK.roll) * 0.1;
+    CK.pitch += (Math.max(-8, Math.min(8, -((L.vy || 0) - 0.35) * 7)) - CK.pitch) * 0.1;
+    const target = L.kind === 'refuel' ? 15000 : Math.max(0, DECK_Y - (L.py || 0) - 5) * 8;
+    CK.alt += (target - CK.alt) * 0.1;
+    CK.lastY = null;
+  } else {
+    // smooth flight attitude from player motion
+    if (CK.lastY == null || P.dead) CK.lastY = P.y;
+    const vy = P.y - CK.lastY; CK.lastY = P.y;
+    CK.roll += ((-(P.bank || 0) * 0.28) - CK.roll) * 0.1;
+    CK.pitch += (Math.max(-10, Math.min(10, vy * 3)) - CK.pitch) * 0.1;
+    const base = [4000, 1500, 60000][Math.min(2, G.stage | 0)];
+    CK.alt += (base + (H - P.y) * 14 + Math.sin(G.t * 0.02) * 40 - CK.alt) * 0.08;
+  }
   if (P.hitFlash > 0) P.hitFlash--;
 
   c.setTransform(RES, 0, 0, RES, 0, 0);
@@ -153,8 +266,8 @@ function drawCockpitPanel(c) {
     c.fillStyle = '#080a0c'; c.fillRect(x - 1, y - 1, w + 2, h + 2);
     c.fillStyle = bg; c.fillRect(x, y, w, h); fn(c, x, y, w, h);
   };
-  if (h >= 100) { // tall screen: big canopy view on top, status + instruments below
-    const bh = PANEL_MIN - 6, vh = h - bh - 9, hw = Math.floor((SW - 8) / 2);
+  if (h >= 100) { // very tall screen: big canopy view on top, status + instruments below
+    const bh = STAT_H, vh = h - bh - 9, hw = Math.floor((SW - 8) / 2);
     mod(3, y0 + 3, SW - 6, vh, '#000', drawCockpitView);
     mod(3, y0 + h - bh - 3, hw, bh, '#0c1014', drawStatusModule);
     mod(5 + hw, y0 + h - bh - 3, SW - 8 - hw, bh, '#0c1014', drawInstruments);

@@ -83,8 +83,13 @@ function setupInput() {
 
 function resize() {
   const vw = window.visualViewport ? visualViewport.width : innerWidth, vh = window.visualViewport ? visualViewport.height : innerHeight;
-  // tall screens: the cockpit panel absorbs the extra height so the canvas covers the whole display
-  PANEL_H = Math.max(PANEL_MIN, Math.min(260, Math.round(vh / (vw / SW) - SH)));
+  // Cockpit panel = half of the old (tall-screen filling) panel; the height it gives up becomes playfield.
+  // TOP view: the world grows taller (H). SIDE view keeps 320x240 (its short axis is the world width), so there the spare height stays empty.
+  const tw = SIDE ? H0 : W, base = SIDE ? W : H0, T = vh / (vw / tw); // logical height available at full width
+  const old = Math.max(PANEL_OLD_MIN, Math.min(260, Math.round(T - base)));
+  PANEL_H = Math.max(PANEL_MIN, Math.round(old / 2));
+  H = SIDE ? H0 : Math.max(H0, Math.min(480, Math.floor(T - PANEL_H)));
+  SW = SIDE ? H : W; SH = SIDE ? W : H;
   let s = Math.min(vw / SW, vh / (SH + PANEL_H));
   // desktop: whole-number zoom keeps pixels sharp; phones: use every pixel of the screen
   if (s >= 1 && !matchMedia('(pointer: coarse)').matches) s = Math.floor(s);
@@ -102,8 +107,8 @@ function toggleFull() {
 function loadView() { try { return localStorage.getItem('strato_view') === 'side'; } catch (e) { return false; } }
 let VIEW_PREF = false;
 function setView(side) {
-  SIDE = side; SW = side ? H : W; SH = side ? W : H;
-  resize();
+  SIDE = side;
+  resize(); // sets H / SW / SH for the new view
 }
 function toggleView() {
   VIEW_PREF = !SIDE; setView(VIEW_PREF); AU.sfx('select'); G.viewToast = 90;
