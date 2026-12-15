@@ -22,7 +22,7 @@ const VULCAN = [null,
   [[0, 0], [-3, 0], [3, 0], [-6, -8], [6, 8], [-8, -16], [8, 16]],
   [[0, 0], [-3, 0], [3, 0], [-6, -6], [6, 6], [-8, -13], [8, 13], [-10, -22], [10, 22]]];
 
-const VERSION = '1215B'; // shown on the title screen: confirms the browser loaded this build
+const VERSION = '1216A'; // shown on the title screen: confirms the browser loaded this build
 let cv, ctx, G, P;
 
 // ---- input -------------------------------------------------------------------
@@ -59,7 +59,7 @@ function setupInput() {
   });
   addEventListener('keyup', e => { const code = keyCode(e); if (code) keys[code] = false; });
   addEventListener('blur', () => { for (const k in keys) keys[k] = false; if (G.state === 'play') G.state = 'pause'; });
-  const toGame = t => { const r = cv.getBoundingClientRect(); return { x: (t.clientX - r.left) / r.width * SW, y: (t.clientY - r.top) / r.height * SH }; };
+  const toGame = t => { const r = cv.getBoundingClientRect(); return { x: (t.clientX - r.left) / r.width * SW, y: (t.clientY - r.top) / r.height * (SH + PANEL_H) }; };
   cv.addEventListener('touchstart', e => {
     e.preventDefault(); AU.init(); G.touchUI = true;
     if (!document.fullscreenElement && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
@@ -83,14 +83,14 @@ function setupInput() {
 
 function resize() {
   const vw = window.visualViewport ? visualViewport.width : innerWidth, vh = window.visualViewport ? visualViewport.height : innerHeight;
-  let s = Math.min(vw / SW, vh / SH);
+  let s = Math.min(vw / SW, vh / (SH + PANEL_H));
   // desktop: whole-number zoom keeps pixels sharp; phones: use every pixel of the screen
   if (s >= 1 && !matchMedia('(pointer: coarse)').matches) s = Math.floor(s);
   // backing store: >= 2 px per logical px (1.5x enemies stay crisp), up to the display density
   RES = Math.max(2, Math.min(4, 2 * Math.ceil(s * (window.devicePixelRatio || 1) / 2)));
-  if (cv.width !== SW * RES || cv.height !== SH * RES) { cv.width = SW * RES; cv.height = SH * RES; }
-  cv.style.width = (SW * s) + 'px'; cv.style.height = (SH * s) + 'px';
-  cv.style.left = ((vw - SW * s) / 2) + 'px'; cv.style.top = ((vh - SH * s) / 2) + 'px';
+  if (cv.width !== SW * RES || cv.height !== (SH + PANEL_H) * RES) { cv.width = SW * RES; cv.height = (SH + PANEL_H) * RES; }
+  cv.style.width = (SW * s) + 'px'; cv.style.height = ((SH + PANEL_H) * s) + 'px';
+  cv.style.left = ((vw - SW * s) / 2) + 'px'; cv.style.top = ((vh - (SH + PANEL_H) * s) / 2) + 'px';
 }
 function toggleFull() {
   if (!document.fullscreenElement) document.documentElement.requestFullscreen?.(); else document.exitFullscreen?.();
@@ -120,7 +120,7 @@ function loadHi() { try { return +localStorage.getItem('strato_hi') || 20000; } 
 function saveHi() { G.hi = Math.max(G.hi, G.score); try { localStorage.setItem('strato_hi', String(G.hi)); } catch (e) { } }
 
 function newPlayer() {
-  return { x: W / 2, y: H + 20, weapon: 'V', power: 1, missile: 0, speed: 0, shield: 0, inv: 0, dead: false, respawn: 0, fireCd: 0, mCd: 0, entering: true, bank: 0 };
+  return { x: W / 2, y: H + 20, weapon: 'V', power: 1, missile: 0, speed: 0, shield: 0, inv: 0, dead: false, respawn: 0, fireCd: 0, mCd: 0, entering: true, bank: 0, hp: 100, zones: { eng: 0, gun: 0, lw: 0, rw: 0 }, hitFlash: 0 };
 }
 const START_BOMBS = 6, MAX_BOMBS = 9;
 function initGame() {
@@ -289,11 +289,15 @@ function playerLook() {
 // ---- player ------------------------------------------------------------------
 function playerSafe() { return P.dead || P.inv > 0 || G.bombT > 0 || G.phase === 'clear' || G.phase === 'launch'; }
 
-function playerHit() {
+function playerHit(dmg = 20) {
   if (playerSafe()) return;
   if (P.shield > 0) {
     P.shield--; P.inv = 90; AU.sfx('shield'); G.fx.push({ k: 'ring', x: P.x, y: P.y, t: 0, dur: 12 });
     G.eb = G.eb.filter(b => Math.hypot(b.x - P.x, b.y - P.y) > 40);
+    return;
+  }
+  if (!damageShip(dmg)) { // survives: shaken, damaged, briefly invulnerable
+    P.inv = 40; G.shake = 10; AU.sfx('hit'); spark(P.x, P.y); boom(P.x, P.y, 6, false);
     return;
   }
   boom(P.x, P.y, 20, false); AU.sfx('die'); G.shake = 20;
@@ -309,14 +313,14 @@ function fireWeapons(held) {
   if (!held) return;
   if (P.fireCd <= 0) {
     if (P.weapon === 'V') {
-      P.fireCd = 6;
+      P.fireCd = 6 + Math.round(P.zones.gun * 4);
       for (const [ox, a] of VULCAN[P.power]) {
         const r = a * Math.PI / 180;
         G.pb.push({ kind: 'v', x: P.x + ox, y: P.y - 12, vx: Math.sin(r) * 7, vy: -Math.cos(r) * 7, dmg: 1 });
       }
       AU.sfx('shot');
     } else {
-      P.fireCd = 4;
+      P.fireCd = 4 + Math.round(P.zones.gun * 4);
       G.pb.push({ kind: 'l', x: P.x, y: P.y - 16, vx: 0, vy: -10, dmg: 0.9 + P.power * 0.45, w: [0, 3, 5, 7, 9, 12][P.power] });
       AU.sfx('laser');
     }
@@ -333,7 +337,7 @@ function updatePlayer() {
   if (P.dead) {
     if (--P.respawn <= 0) {
       if (G.goPending) { G.goPending = false; G.state = 'gameover'; G.continueT = 600; AU.stop(); return; }
-      Object.assign(P, { dead: false, x: W / 2, y: H + 20, entering: true, inv: 180 });
+      Object.assign(P, { dead: false, x: W / 2, y: H + 20, entering: true, inv: 180 }); repairShip();
     }
     return;
   }
@@ -343,7 +347,8 @@ function updatePlayer() {
   else if (P.entering) { P.y -= 2; if (P.y <= H - 50) P.entering = false; }
   else {
     const m = simInput();
-    const sp = 1.6 + 0.35 * P.speed, n = m.dx && m.dy ? 0.7071 : 1;
+    const sp = (1.6 + 0.35 * P.speed) * (1 - 0.3 * P.zones.eng), n = m.dx && m.dy ? 0.7071 : 1;
+    P.x += (P.zones.lw - P.zones.rw) * 0.35; // a damaged wing drags the ship sideways
     P.x += m.dx * sp * n + m.tdx * 1.3; P.y += m.dy * sp * n + m.tdy * 1.3;
     P.bank = Math.sign(m.dx + m.tdx * 0.5);
     let xmin = 12, xmax = W - 12;
@@ -429,7 +434,7 @@ function collide() {
     }
   }
   if (!playerSafe()) {
-    for (const e of G.enemies) if (!e.ground && !e.dead && Math.abs(e.x - P.x) < e.hw * 0.7 + 2 && Math.abs(e.y - P.y) < e.hh * 0.7 + 2) { hurtEnemy(e, 10); playerHit(); break; }
+    for (const e of G.enemies) if (!e.ground && !e.dead && Math.abs(e.x - P.x) < e.hw * 0.7 + 2 && Math.abs(e.y - P.y) < e.hh * 0.7 + 2) { hurtEnemy(e, 10); playerHit(40); break; }
   }
   G.pb = G.pb.filter(b => !b.dead);
   G.eb = G.eb.filter(b => !b.dead);
@@ -740,13 +745,14 @@ function drawRefuel(c) {
   } else if (L.st === 'abort') textS(c, 'NO REFUEL BONUS', cx, 176, '#7c7c7c', 1, 'center');
 }
 function finishLanding() {
-  G.land = null; G.fx.length = 0;
+  G.land = null; G.fx.length = 0; repairShip();
   if (SIDE !== VIEW_PREF) setView(VIEW_PREF);
   endStage();
 }
 
 // ---- shop ----------------------------------------------------------------------------
 const SHOP = [
+  { name: 'REPAIR', cost: 200, desc: 'RESTORE HULL AND SYSTEMS', can: () => P.hp < 100 || ZONES.some(k => P.zones[k] > 0), buy: () => repairShip() },
   { name: 'POWER UP', cost: 300, desc: 'MAIN WEAPON LEVEL +1', can: () => P.power < 5, buy: () => P.power++ },
   { name: 'VULCAN', cost: 100, desc: 'WIDE SPREAD SHOT', can: () => P.weapon !== 'V', buy: () => { P.weapon = 'V'; } },
   { name: 'LASER', cost: 100, desc: 'FOCUSED HIGH DAMAGE BEAM', can: () => P.weapon !== 'L', buy: () => { P.weapon = 'L'; } },
@@ -800,7 +806,7 @@ function updateGameOver() {
   G.continueT--;
   if (G.continueT < 570 && (hit('start') || touch.tap)) {
     Object.assign(G, { state: 'play', lives: 2, bombs: START_BOMBS, continues: G.continues + 1, score: 0, nextExt: 100000 });
-    Object.assign(P, { dead: false, x: W / 2, y: H + 20, entering: true, inv: 180 });
+    Object.assign(P, { dead: false, x: W / 2, y: H + 20, entering: true, inv: 180 }); repairShip();
     AU.play(G.boss ? 'boss' : STAGES[G.stage].song);
     return;
   }
@@ -1169,6 +1175,8 @@ function drawEnding(c) {
 function render() {
   const c = ctx, cx = SW / 2, cy = SH / 2;
   c.setTransform(RES, 0, 0, RES, 0, 0); c.imageSmoothingEnabled = false;
+  c.fillStyle = '#000'; c.fillRect(0, 0, SW, SH + PANEL_H);
+  c.save(); c.beginPath(); c.rect(0, 0, SW, SH); c.clip();
   c.save();
   if (G.shake > 0 && (G.state === 'play' || G.state === 'landing')) c.translate(Math.round(rnd(-2, 2)), Math.round(rnd(-2, 2)));
   switch (G.state) {
@@ -1194,6 +1202,8 @@ function render() {
     textS(c, String(Math.max(0, Math.ceil(G.continueT / 60) - 1)), cx, cy + 24, '#fcd800', 3, 'center');
     if (blink(15)) textS(c, 'PRESS FIRE / TAP', cx, cy + 54, '#3cbcfc', 1, 'center');
   }
+  c.restore();
+  if (G.state === 'play' || G.state === 'pause' || G.state === 'gameover' || G.state === 'landing') drawCockpitPanel(c);
 }
 
 // ---- boot ------------------------------------------------------------------------------

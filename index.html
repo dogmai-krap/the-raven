@@ -18,7 +18,7 @@
 <script>
 // 매 로드마다 새 쿼리값을 붙여 JS를 불러온다 → 브라우저 캐시 때문에 옛 코드가 실행되는 일이 없음.
 (function () {
-  var files = ['gfx', 'audio', 'world', 'entities', 'px', 'game'], t = Date.now(), i = 0;
+  var files = ['gfx', 'audio', 'world', 'entities', 'px', 'cockpit', 'game'], t = Date.now(), i = 0;
   (function next() {
     if (i >= files.length) { boot(); return; }
     var el = document.createElement('script');

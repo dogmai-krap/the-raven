@@ -2,6 +2,12 @@
 
 Copyright (c) 2026 ph.d.park@gmail.com. All rights reserved.
 
+## 2026-12-16
+### Added
+- Damage model: the fighter has a hull (100%) and four systems (engine, guns, left/right wing). Enemy shots do 20%, collisions 40%; the ship only explodes when the hull reaches 0. Damaged engines slow the ship, damaged guns fire slower, a damaged wing drags the ship sideways.
+- Cockpit panel under the playfield: system damage + hull bar, canopy front view (horizon, contacts ahead, cracked glass), artificial horizon and altimeter.
+- REPAIR item in the shop; the hull is also fully repaired after landing and on respawn.
+
 ## 2026-12-15 (b)
 ### Changed
 - Phones: the screen now fills the display (no whole-number zoom on touch devices), requests fullscreen on the first touch, and tracks the visual viewport / rotation.
