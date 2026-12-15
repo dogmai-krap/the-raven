@@ -83,11 +83,11 @@ function setupInput() {
 
 function resize() {
   const vw = window.visualViewport ? visualViewport.width : innerWidth, vh = window.visualViewport ? visualViewport.height : innerHeight;
-  // Cockpit panel = half of the old (tall-screen filling) panel; the height it gives up becomes playfield.
-  // TOP view: the world grows taller (H). SIDE view keeps 320x240 (its short axis is the world width), so there the spare height stays empty.
+  // Cockpit panel = one row where status, canopy view and instruments are the same height (PANEL_ROW); a short
+  // window (desktop landscape) uses the compact PANEL_MIN strip instead. Everything else is playfield:
+  // TOP view grows the world taller (H); SIDE view keeps 320x240 (its short axis is the world width).
   const tw = SIDE ? H0 : W, base = SIDE ? W : H0, T = vh / (vw / tw); // logical height available at full width
-  const old = Math.max(PANEL_OLD_MIN, Math.min(260, Math.round(T - base)));
-  PANEL_H = Math.max(PANEL_MIN, Math.round(old / 2));
+  PANEL_H = T - base >= PANEL_ROW ? PANEL_ROW : PANEL_MIN;
   H = SIDE ? H0 : Math.max(H0, Math.min(480, Math.floor(T - PANEL_H)));
   SW = SIDE ? H : W; SH = SIDE ? W : H;
   let s = Math.min(vw / SW, vh / (SH + PANEL_H));
@@ -499,10 +499,10 @@ function endStage() {
 // Screen-space mini game: throttle back (LEFT) to a safe speed, glide down (UP/DOWN pitch)
 // and touch down before the last arresting wire. Too fast and the wire snaps.
 const GEAR_V = 3.8; // landing: gear comes down once airspeed drops below this (~190 KT)
+const LH = 240; // landing / refuelling scenes are laid out on a fixed 240-high stage
 const LAND = { safeLo: 2.4, safeHi: 3.4, stall: 2.3, hardVy: 1.9, shipV: 1.0, planeX: 70, tries: 3 };
 function startLanding() {
-  G.state = 'landing'; G.phaseT = 0;
-  if (!SIDE) setView(true);
+  G.state = 'landing'; G.phaseT = 0; // works in both views: portrait draws the scene bottom-aligned (see sceneBegin)
   G.eb.length = 0; G.pb.length = 0; G.enemies.length = 0; G.items.length = 0; G.fx.length = 0; G.delayed.length = 0;
   G.carrier = null; G.shake = 0; G.flash = 0;
   G.land = { fails: 0, bonus: 0 };
@@ -510,6 +510,20 @@ function startLanding() {
   else { resetApproach(); G.land.msg = 'RETURN TO CARRIER'; G.land.msgT = 150; }
   AU.play('shop');
 }
+// Landing / refuel scenes are laid out for a 240-high screen. On a taller (portrait) screen the scene is drawn
+// bottom-aligned, the sky is extended upward with drifting clouds, and the HUD stays at the top of the screen.
+let sceneSH = 0;
+function sceneBegin(c, camX) {
+  const off = SH - LH; sceneSH = SH; if (off <= 0) return;
+  c.fillStyle = SKY[0][1]; c.fillRect(0, 0, SW, off + 1);
+  c.fillStyle = '#5c8cf8';
+  for (let k = 0; k < 7; k++) { // sparse clouds in the extra sky
+    const w = 26 + (k * 13) % 22, x = (((k * 83 - camX * (0.12 + (k % 3) * 0.05)) % (SW + 60)) + SW + 60) % (SW + 60) - 30, y = 14 + ((k * 47) % Math.max(20, off - 24));
+    c.fillRect(Math.round(x), y, w, 4); c.fillRect(Math.round(x) + 6, y - 3, w - 14, 3);
+  }
+  c.save(); c.translate(0, off); SH = LH;
+}
+function sceneEnd(c) { if (sceneSH - LH > 0) { c.restore(); SH = sceneSH; } }
 function resetApproach() {
   Object.assign(G.land, { st: 'approach', t: 0, px: 0, py: 60, v: 5, vy: 0.3, cx: 1000, wire: 0, tdVy: 0, hide: false, snapT: 0, gear: 0 });
 }
@@ -550,7 +564,7 @@ function updateLanding() {
         if (w === undefined) { L.st = 'bolter'; L.t = 0; L.msg = 'BOLTER! MISSED THE WIRES'; L.msgT = 110; AU.sfx('deny'); break; }
         L.wire = w; L.st = 'roll'; L.t = 0; AU.sfx('hit');
       } else if (bottom > DECK_Y + 2 && L.px + 8 >= L.cx && hook < -2) landFail('RAMP STRIKE!', true);
-      else if (bottom >= SH - 12) landFail('SPLASH!', true);
+      else if (bottom >= LH - 12) landFail('SPLASH!', true);
       else if (L.px - 12 > L.cx + CARR_LEN) landFail('WAVE OFF!  GO AROUND', false);
       break;
     }
@@ -573,7 +587,7 @@ function updateLanding() {
     case 'snap':
       L.px += L.v; L.v *= 0.997;
       if (L.px - 8 > L.cx + CARR_LEN) { L.vy = Math.min(4, L.vy + 0.15); L.py += L.vy; } else { L.vy = 0; L.py = DECK_Y - 5; }
-      if (L.py + 5 >= SH - 12) landFail('SPLASH!', true);
+      if (L.py + 5 >= LH - 12) landFail('SPLASH!', true);
       break;
     case 'bolter':
       L.px += L.v; L.vy = -0.9; L.py += L.vy;
@@ -623,7 +637,7 @@ function updateRefuel() {
     const stall = Math.max(0, 1.8 - L.v) * 2.5;
     L.vy += (Math.max(-1, Math.min(1, ky)) * 1.3 + stall - L.vy) * 0.15;
     L.px += L.v; L.py = Math.max(24, L.py + L.vy);
-    if (L.py + 5 >= SH - 12) { L.hide = true; boom(LAND.planeX, L.py, 18, false); AU.sfx('splash'); G.shake = 16; L.st = 'crash'; L.t = 0; L.msg = 'SPLASH!'; L.msgT = 110; }
+    if (L.py + 5 >= LH - 12) { L.hide = true; boom(LAND.planeX, L.py, 18, false); AU.sfx('splash'); G.shake = 16; L.st = 'crash'; L.t = 0; L.msg = 'SPLASH!'; L.msgT = 110; }
   }
   const d = drogueAt(L), tipX = L.px + REF.probe, tipY = L.py - 2;
   switch (L.st) {
@@ -688,6 +702,7 @@ function drawTanker(c, x, y) {
 }
 function drawRefuel(c) {
   const L = G.land, camX = L.px - LAND.planeX, cx = SW / 2;
+  sceneBegin(c, camX);
   drawSkySea(c, camX, G.t);
   const sx = L.tx - camX, d = drogueAt(L);
   let dx = d.x - camX, dy = d.y;
@@ -719,6 +734,7 @@ function drawRefuel(c) {
     c.restore();
   }
   drawFx(c);
+  sceneEnd(c);
   // ---- HUD ----
   drawScoreLine(c);
   const rel = L.v - L.tv, ok = Math.abs(rel) <= REF.tolV, ry = (L.py - 2) - d.y;
@@ -740,12 +756,12 @@ function drawRefuel(c) {
     text(c, good ? 'FUELING' : 'DRIFTING!', SW - 110, 28, good ? '#58d854' : '#d82800');
     if (!good) { text(c, (L.rx > 0 ? 'EASE OFF ' : 'SPEED UP ') + (ry > 0 ? 'CLIMB' : ry < -5 ? 'DESCEND' : ''), SW - 110, 38, '#fcd800'); }
   }
-  textS(c, G.touchUI ? 'DRAG L/R: SPEED   U/D: ALTITUDE' : 'LEFT: SLOW  RIGHT: FAST  UP/DOWN: ALTITUDE', cx, SH - 9, '#fcfcfc', 1, 'center');
+  textS(c, G.touchUI ? 'DRAG L/R: SPEED   U/D: ALTITUDE' : 'LEFT: SLOW RIGHT: FAST UP/DN: ALT', cx, SH - 9, '#fcfcfc', 1, 'center');
   for (let i = 0; i < REF.tries - L.fails; i++) blitTL(c, SPR.life, SW - 10 - i * 9, 48);
   if (L.msgT > 0) {
     const big = L.st === 'done' || L.st === 'crash' || L.st === 'abort';
     textS(c, L.msg, cx, 150, L.st === 'done' ? FIRE_GRAD : (L.st === 'approach' || L.st === 'plug' ? '#fcfcfc' : '#d82800'), big && L.msg.length <= 15 ? 2 : 1, 'center');
-    if (L.msg === 'RENDEZVOUS WITH TANKER') textS(c, 'MATCH SPEED, PLUG THE PROBE INTO THE NOZZLE', cx, 166, '#3cbcfc', 1, 'center');
+    if (L.msg === 'RENDEZVOUS WITH TANKER') textS(c, 'MATCH SPEED, PLUG PROBE IN NOZZLE', cx, 166, '#3cbcfc', 1, 'center');
   }
   if (L.st === 'done') {
     textS(c, 'REFUEL BONUS ' + pad(L.bonus, 6), cx, 176, '#fcfcfc', 1, 'center');
@@ -1051,6 +1067,7 @@ function drawPhaseText(c) {
 function drawLanding(c) {
   if (G.land.kind === 'refuel') { drawRefuel(c); return; }
   const L = G.land, camX = L.px - LAND.planeX, cx = SW / 2;
+  sceneBegin(c, camX);
   drawSkySea(c, camX, G.t);
   const xs = Math.round(L.cx - camX);
   if (xs < SW + 60 && xs + CARR_LEN > -80) {
@@ -1076,6 +1093,7 @@ function drawLanding(c) {
     c.restore();
   }
   drawFx(c);
+  sceneEnd(c);
   // ---- landing HUD ----
   drawScoreLine(c);
   const fast = L.v > LAND.safeHi, slow = L.v < LAND.stall;

@@ -3,8 +3,8 @@
 // Cockpit panel under the playfield: damage status (left), canopy view (centre),
 // artificial horizon + altimeter (right). Also the ship damage model helpers.
 // ---------------------------------------------------------------------------
-let PANEL_H = 29; // half of the old panel; the freed height goes to the playfield (see resize())
-const PANEL_MIN = 29, PANEL_OLD_MIN = 58, STAT_H = 52, COMPACT_H = 44;
+let PANEL_H = 58; // one row of equal-height modules; everything else is playfield (see resize())
+const PANEL_MIN = 29, PANEL_ROW = 58, COMPACT_H = 44; // PANEL_ROW: status, canopy and instruments share one 52px-high row
 const ZONES = ['eng', 'gun', 'lw', 'rw'];
 const ZONE_NAME = { eng: 'ENG', gun: 'GUN', lw: 'L-W', rw: 'R-W' };
 const CK = { roll: 0, pitch: 0, lastY: null, alt: 0 };
@@ -266,13 +266,6 @@ function drawCockpitPanel(c) {
     c.fillStyle = '#080a0c'; c.fillRect(x - 1, y - 1, w + 2, h + 2);
     c.fillStyle = bg; c.fillRect(x, y, w, h); fn(c, x, y, w, h);
   };
-  if (h >= 100) { // very tall screen: big canopy view on top, status + instruments below
-    const bh = STAT_H, vh = h - bh - 9, hw = Math.floor((SW - 8) / 2);
-    mod(3, y0 + 3, SW - 6, vh, '#000', drawCockpitView);
-    mod(3, y0 + h - bh - 3, hw, bh, '#0c1014', drawStatusModule);
-    mod(5 + hw, y0 + h - bh - 3, SW - 8 - hw, bh, '#0c1014', drawInstruments);
-    return;
-  }
   const mw = Math.floor((SW - 8) / 3), my = y0 + 3, mh = h - 6;
   mod(3, my, mw, mh, '#0c1014', drawStatusModule);
   mod(4 + mw, my, mw, mh, '#000', drawCockpitView);
