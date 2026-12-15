@@ -22,7 +22,7 @@ const VULCAN = [null,
   [[0, 0], [-3, 0], [3, 0], [-6, -8], [6, 8], [-8, -16], [8, 16]],
   [[0, 0], [-3, 0], [3, 0], [-6, -6], [6, 6], [-8, -13], [8, 13], [-10, -22], [10, 22]]];
 
-const VERSION = '1215A'; // shown on the title screen: confirms the browser loaded this build
+const VERSION = '1215B'; // shown on the title screen: confirms the browser loaded this build
 let cv, ctx, G, P;
 
 // ---- input -------------------------------------------------------------------
@@ -62,6 +62,7 @@ function setupInput() {
   const toGame = t => { const r = cv.getBoundingClientRect(); return { x: (t.clientX - r.left) / r.width * SW, y: (t.clientY - r.top) / r.height * SH }; };
   cv.addEventListener('touchstart', e => {
     e.preventDefault(); AU.init(); G.touchUI = true;
+    if (!document.fullscreenElement && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
     for (const t of e.changedTouches) {
       const p = toGame(t), bb = bombBtn();
       touch.tap = true; touch.tapX = p.x; touch.tapY = p.y;
@@ -81,13 +82,15 @@ function setupInput() {
 }
 
 function resize() {
-  let s = Math.min(innerWidth / SW, innerHeight / SH);
-  if (s >= 1) s = Math.floor(s);
+  const vw = window.visualViewport ? visualViewport.width : innerWidth, vh = window.visualViewport ? visualViewport.height : innerHeight;
+  let s = Math.min(vw / SW, vh / SH);
+  // desktop: whole-number zoom keeps pixels sharp; phones: use every pixel of the screen
+  if (s >= 1 && !matchMedia('(pointer: coarse)').matches) s = Math.floor(s);
   // backing store: >= 2 px per logical px (1.5x enemies stay crisp), up to the display density
   RES = Math.max(2, Math.min(4, 2 * Math.ceil(s * (window.devicePixelRatio || 1) / 2)));
   if (cv.width !== SW * RES || cv.height !== SH * RES) { cv.width = SW * RES; cv.height = SH * RES; }
   cv.style.width = (SW * s) + 'px'; cv.style.height = (SH * s) + 'px';
-  cv.style.left = ((innerWidth - SW * s) / 2) + 'px'; cv.style.top = ((innerHeight - SH * s) / 2) + 'px';
+  cv.style.left = ((vw - SW * s) / 2) + 'px'; cv.style.top = ((vh - SH * s) / 2) + 'px';
 }
 function toggleFull() {
   if (!document.fullscreenElement) document.documentElement.requestFullscreen?.(); else document.exitFullscreen?.();
@@ -1198,7 +1201,7 @@ function boot() {
   cv = document.getElementById('screen'); ctx = cv.getContext('2d'); ctx.imageSmoothingEnabled = false;
   buildSprites(); applyPixelArt(); initGame(); setupInput();
   VIEW_PREF = loadView(); setView(VIEW_PREF);
-  addEventListener('resize', resize);
+  addEventListener('resize', resize); addEventListener('orientationchange', () => setTimeout(resize, 200)); document.addEventListener('fullscreenchange', () => setTimeout(resize, 100)); if (window.visualViewport) visualViewport.addEventListener('resize', resize);
   let last = performance.now(), acc = 0;
   const STEP = 1000 / 60;
   function frame(now) {

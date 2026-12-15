@@ -2,6 +2,10 @@
 
 Copyright (c) 2026 ph.d.park@gmail.com. All rights reserved.
 
+## 2026-12-15 (b)
+### Changed
+- Phones: the screen now fills the display (no whole-number zoom on touch devices), requests fullscreen on the first touch, and tracks the visual viewport / rotation.
+
 ## 2026-12-15 (VER 1215A)
 
 ### Removed
