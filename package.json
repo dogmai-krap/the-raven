@@ -1,0 +1,16 @@
+{
+  "name": "the-raven",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "web": "rm -rf www && mkdir -p www && cp -r index.html js www/",
+    "sync": "npm run web && npx cap sync android"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^8.7.1"
+  },
+  "dependencies": {
+    "@capacitor/android": "^8.7.1",
+    "@capacitor/core": "^8.7.1"
+  }
+}

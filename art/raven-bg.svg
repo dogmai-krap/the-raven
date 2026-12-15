@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108">
+  <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4c14d"/><stop offset="1" stop-color="#d98a2b"/></linearGradient></defs>
+  <rect width="108" height="108" fill="url(#g)"/>
+  <!-- tail-fin chevron stripes -->
+  <path d="M-10 90 L60 20 L80 20 L10 90 Z M30 108 L108 30 L108 50 L50 108 Z" fill="#fff" opacity=".13"/>
+</svg>
