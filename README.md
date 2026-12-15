@@ -1,6 +1,6 @@
-# THE RAVEN — vertical shooter (prototype)
+# THE RAVEN — vertical/horizental shooter (prototype)
 
-An **original** vertical-scrolling shooter inspired by the Amiga flavour
+An **original** vertical/horizental-scrolling shooter inspired by the Amiga flavour
 (a biomechanical stage, a shop between stages, copper bars, chorus chiptunes).
 HTML5 Canvas + plain JavaScript, no dependencies. Logical resolution 240x320 (portrait), integer-scaled.
 
