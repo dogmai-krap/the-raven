@@ -153,6 +153,48 @@ function drawCarrierAhead(c, cx, hy, S) {
   }
 }
 
+
+// ---- tanker + drogue seen from behind during aerial refuelling --------------------------------
+// Same perspective as the carrier view: a point D ahead, e below the eye -> (cx + u*Fx/D, hy + e*Fy/D).
+function drawTankerAhead(c, cx, hy, w, h, x, y, S, fb) {
+  const L = G.land, Fx = 90 * S, Fy = 70 * S, eyeY = L.py - 2, probeX = L.px + REF.probe;
+  const d = drogueAt(L), plug = L.st === 'plug', done = L.st === 'done';
+  const X = (u, D) => Math.round(cx + u * Fx / D), Y = (wy, D) => Math.round(hy + (wy - eyeY) * Fy / D);
+  const R = (u0, wy0, u1, wy1, D, col) => { // box in world units at distance D, never thinner than 1 px
+    const xa = X(u0, D), xb = X(u1, D), ya = Y(wy0, D), yb = Y(wy1, D);
+    c.fillStyle = col; c.fillRect(Math.min(xa, xb), Math.min(ya, yb), Math.max(1, Math.abs(xb - xa)), Math.max(1, Math.abs(yb - ya)));
+  };
+  const O = (u, wy, ru, rv, D, col) => { c.fillStyle = col; c.beginPath(); c.ellipse(X(u, D), Y(wy, D), Math.max(0.8, ru * Fx / D), Math.max(0.8, rv * Fy / D), 0, 0, Math.PI * 2); c.fill(); };
+  const Dm = Math.max(L.tx - 40 - L.px, 8), Dt = Math.max(L.tx - 64 - L.px, 8); // wings / tail distances
+  if (L.tx - 20 - L.px > 8) {
+    const ty = L.ty;
+    R(-62, ty - 1, -6, ty + 4, Dm, '#7c8490'); R(6, ty - 1, 62, ty + 4, Dm, '#7c8490'); // wings
+    R(-62, ty - 1, 62, ty, Dm, '#d0d8e4'); // leading edge highlight
+    O(-26, ty + 7, 3.2, 3.2, Dm, '#4c5460'); O(26, ty + 7, 3.2, 3.2, Dm, '#4c5460'); // engine pods
+    O(-26, ty + 7, 1.8, 1.8, Dm, '#181c20'); O(26, ty + 7, 1.8, 1.8, Dm, '#181c20');
+    O(0, ty, 6.5, 6.5, Dm, '#9ca4b0'); O(0, ty - 2, 4.5, 3.5, Dm, '#d0d8e4'); // fuselage
+    R(-3, ty - 3, 3, ty + 1, Dt, '#4c5460'); // cargo ramp / tail cone
+    R(-2, ty - 30, 2, ty - 4, Dt, '#b0b8c4'); R(-2, ty - 30, 2, ty - 24, Dt, '#d82800'); // tail fin
+    R(-22, ty - 26, 22, ty - 23, Dt, '#9ca4b0'); // T-tail stabiliser
+  }
+  // hose from the tanker's pod to the drogue
+  const ax = L.tx + REF.hoseX, ay = L.ty + REF.hoseY;
+  const Da = Math.max(ax - L.px, 8), Dd = Math.max((plug ? probeX + 3 : d.x + 4) - probeX, 8);
+  const dy = plug ? eyeY : done ? ay + 4 : d.y;
+  const x0 = X(0, Da), y0 = Y(ay, Da), x1 = X(0, Dd), y1 = Y(dy, Dd);
+  c.strokeStyle = '#202028'; c.lineWidth = 1; c.beginPath(); c.moveTo(x0 + 0.5, y0 + 0.5); c.lineTo(x1 + 0.5, y1 + 0.5); c.stroke();
+  if (!(done && L.t > 40)) { // drogue: orange ring, dark coupling at the centre
+    const r = Math.min(7 * Fx / Dd, 11 * S); // capped: right up close it must not swallow the canopy
+    c.fillStyle = '#000'; c.beginPath(); c.arc(x1, y1, Math.max(2.5, r + 1), 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#fc7c20'; c.beginPath(); c.arc(x1, y1, Math.max(2, r), 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#d85010'; c.beginPath(); c.arc(x1, y1, Math.max(1.2, r * 0.62), 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#fcfcfc'; c.beginPath(); c.arc(x1, y1, Math.max(0.8, r * 0.3), 0, Math.PI * 2); c.fill();
+    if (plug && blink(8)) { c.fillStyle = '#58d854'; c.fillRect(x1 - 1, y1 - Math.round(r) - 3, 3, 1); }
+  }
+  // our own refuelling probe, pointing at the reticle from the bottom of the canopy
+  c.fillStyle = '#bcbcbc'; c.fillRect(cx, hy + Math.round(h * 0.18), 1, Math.max(2, y + h - fb - (hy + Math.round(h * 0.18)))); c.fillStyle = '#fcfcfc'; c.fillRect(cx - 1, hy + Math.round(h * 0.18) - 1, 3, 2);
+}
+
 function drawCockpitView(c, x, y, w, h) {
   const lnd = G.state === 'landing' && G.land, ref = lnd && G.land.kind === 'refuel';
   const st = lnd ? 0 : Math.min(2, G.stage | 0), pal = CK_SKY[st], S = w / 77;
@@ -167,6 +209,7 @@ function drawCockpitView(c, x, y, w, h) {
   c.restore();
   const hy = cy + hz;
   if (lnd && !ref) drawCarrierAhead(c, cx, hy, S);
+  if (ref) drawTankerAhead(c, cx, hy, w, h, x, y, S, h < COMPACT_H ? 2 : 5);
   if (!lnd) { // contacts ahead, far to near
     const list = [];
     const place = (ox, oy, spanW, spanH, maxDz, type) => {
