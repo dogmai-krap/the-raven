@@ -3,7 +3,8 @@
 // Cockpit panel under the playfield: damage status (left), canopy view (centre),
 // artificial horizon + altimeter (right). Also the ship damage model helpers.
 // ---------------------------------------------------------------------------
-const PANEL_H = 58;
+let PANEL_H = 58; // grows on tall screens so the canvas fills the whole display (see resize())
+const PANEL_MIN = 58;
 const ZONES = ['eng', 'gun', 'lw', 'rw'];
 const ZONE_NAME = { eng: 'ENG', gun: 'GUN', lw: 'L-W', rw: 'R-W' };
 const CK = { roll: 0, pitch: 0, lastY: null, alt: 0 };
@@ -148,13 +149,19 @@ function drawCockpitPanel(c) {
   c.fillStyle = '#16181c'; c.fillRect(0, y0, SW, h);
   c.fillStyle = '#404850'; c.fillRect(0, y0, SW, 1);
   c.fillStyle = '#000'; c.fillRect(0, y0 + 1, SW, 1);
-  const mw = Math.floor((SW - 8) / 3), my = y0 + 3, mh = h - 6;
-  for (let i = 0; i < 3; i++) {
-    const mx = 3 + i * (mw + 1);
-    c.fillStyle = '#080a0c'; c.fillRect(mx - 1, my - 1, mw + 2, mh + 2);
-    c.fillStyle = i === 1 ? '#000' : '#0c1014'; c.fillRect(mx, my, mw, mh);
-    if (i === 0) drawStatusModule(c, mx, my, mw, mh);
-    else if (i === 1) drawCockpitView(c, mx, my, mw, mh);
-    else drawInstruments(c, mx, my, mw, mh);
+  const mod = (x, y, w, h, bg, fn) => {
+    c.fillStyle = '#080a0c'; c.fillRect(x - 1, y - 1, w + 2, h + 2);
+    c.fillStyle = bg; c.fillRect(x, y, w, h); fn(c, x, y, w, h);
+  };
+  if (h >= 100) { // tall screen: big canopy view on top, status + instruments below
+    const bh = PANEL_MIN - 6, vh = h - bh - 9, hw = Math.floor((SW - 8) / 2);
+    mod(3, y0 + 3, SW - 6, vh, '#000', drawCockpitView);
+    mod(3, y0 + h - bh - 3, hw, bh, '#0c1014', drawStatusModule);
+    mod(5 + hw, y0 + h - bh - 3, SW - 8 - hw, bh, '#0c1014', drawInstruments);
+    return;
   }
+  const mw = Math.floor((SW - 8) / 3), my = y0 + 3, mh = h - 6;
+  mod(3, my, mw, mh, '#0c1014', drawStatusModule);
+  mod(4 + mw, my, mw, mh, '#000', drawCockpitView);
+  mod(5 + 2 * mw, my, mw, mh, '#0c1014', drawInstruments);
 }

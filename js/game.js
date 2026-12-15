@@ -22,7 +22,7 @@ const VULCAN = [null,
   [[0, 0], [-3, 0], [3, 0], [-6, -8], [6, 8], [-8, -16], [8, 16]],
   [[0, 0], [-3, 0], [3, 0], [-6, -6], [6, 6], [-8, -13], [8, 13], [-10, -22], [10, 22]]];
 
-const VERSION = '1216A'; // shown on the title screen: confirms the browser loaded this build
+const VERSION = '1216B'; // shown on the title screen: confirms the browser loaded this build
 let cv, ctx, G, P;
 
 // ---- input -------------------------------------------------------------------
@@ -44,7 +44,7 @@ function keyCode(e) {
   return '';
 }
 // dx/dy: drag accumulated since last frame (screen px). rdy: same, for swipe detection.
-const touch = { id: null, active: false, lx: 0, ly: 0, dx: 0, dy: 0, tap: false, tapX: 0, tapY: 0, bomb: false };
+const touch = { id: null, active: false, lx: 0, ly: 0, dx: 0, dy: 0, sy: 0, tap: false, tapX: 0, tapY: 0, bomb: false };
 const btn = n => KEYMAP[n].some(k => keys[k]);
 const hit = n => KEYMAP[n].some(k => pressed[k]);
 const bombBtn = () => ({ x: SW - 30, y: SH - 50, r: 18 });
@@ -67,7 +67,7 @@ function setupInput() {
       const p = toGame(t), bb = bombBtn();
       touch.tap = true; touch.tapX = p.x; touch.tapY = p.y;
       if (G.state === 'play' && G.phase !== 'launch' && Math.hypot(p.x - bb.x, p.y - bb.y) < bb.r + 6) { touch.bomb = true; continue; }
-      if (touch.id === null) { touch.id = t.identifier; touch.active = true; touch.lx = p.x; touch.ly = p.y; }
+      if (touch.id === null) { touch.id = t.identifier; touch.active = true; touch.lx = p.x; touch.ly = p.y; touch.sy = p.y; }
     }
   }, { passive: false });
   cv.addEventListener('touchmove', e => {
@@ -83,6 +83,8 @@ function setupInput() {
 
 function resize() {
   const vw = window.visualViewport ? visualViewport.width : innerWidth, vh = window.visualViewport ? visualViewport.height : innerHeight;
+  // tall screens: the cockpit panel absorbs the extra height so the canvas covers the whole display
+  PANEL_H = Math.max(PANEL_MIN, Math.min(260, Math.round(vh / (vw / SW) - SH)));
   let s = Math.min(vw / SW, vh / (SH + PANEL_H));
   // desktop: whole-number zoom keeps pixels sharp; phones: use every pixel of the screen
   if (s >= 1 && !matchMedia('(pointer: coarse)').matches) s = Math.floor(s);
@@ -232,7 +234,9 @@ function setupLaunch() {
 }
 function updateLaunch() {
   const L = G.launch; L.t++; if (L.msgT > 0) L.msgT--;
-  const gas = btn('fire') || touch.active, brake = btn('down') || touch.dy > 5, up = hit('up') || touch.dy < -5;
+  // touch: keep the finger down to accelerate, then drag it ~12px up from where it started to rotate (down to brake)
+  const drag = touch.active ? touch.ly - touch.sy : 0;
+  const gas = btn('fire') || touch.active, brake = btn('down') || touch.dy > 5 || drag > 12, up = hit('up') || touch.dy < -5 || drag < -12;
   switch (L.st) {
     case 'elev': {
       const p = Math.min(1, L.t / 90);
@@ -1006,11 +1010,11 @@ function drawLaunchText(c) {
   if (L.st === 'elev') textS(c, 'ELEVATOR UP...', cx, y1, '#fcfcfc', 1, 'center');
   else if (L.st === 'roll') {
     if (L.spd < TAKEOFF_V) textS(c, G.touchUI ? 'HOLD TOUCH TO ACCELERATE' : 'HOLD SPACE TO ACCELERATE', cx, y1, blink(12) ? '#fcfcfc' : '#bcbcbc', 1, 'center');
-    else if (blink(6)) textS(c, G.touchUI ? 'SWIPE UP TO TAKE OFF!' : 'PRESS UP TO TAKE OFF!', cx, y1, '#58d854', 1, 'center');
+    else if (blink(6)) textS(c, G.touchUI ? 'DRAG FINGER UP TO TAKE OFF!' : 'PRESS UP TO TAKE OFF!', cx, y1, '#58d854', 1, 'center');
     const gw = 100, gx = cx - gw / 2, gy = y1 + 14;
     drawGauge(c, gx, gy, gw, L.spd, 0, LAUNCH_MAX_V, TAKEOFF_V, LAUNCH_MAX_V);
     textS(c, 'SPD ' + Math.round(L.spd * KT) + ' KT', cx, gy + 9, L.spd >= TAKEOFF_V ? '#58d854' : '#fcd800', 1, 'center');
-    if (CARR_LEN - L.d < 110 && L.spd < TAKEOFF_V && blink(8)) textS(c, G.touchUI ? 'DECK ENDING! SWIPE DOWN TO BRAKE' : 'DECK ENDING! HOLD DOWN TO BRAKE', cx, gy + 20, '#d82800', 1, 'center');
+    if (CARR_LEN - L.d < 110 && L.spd < TAKEOFF_V && blink(8)) textS(c, G.touchUI ? 'DECK ENDING! DRAG DOWN TO BRAKE' : 'DECK ENDING! HOLD DOWN TO BRAKE', cx, gy + 20, '#d82800', 1, 'center');
   }
   if (L.msgT > 0) textS(c, L.msg, cx, y1 + 40, '#d82800', L.msg.length > 10 ? 1 : 2, 'center');
 }

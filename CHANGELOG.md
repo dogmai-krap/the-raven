@@ -2,6 +2,11 @@
 
 Copyright (c) 2026 ph.d.park@gmail.com. All rights reserved.
 
+## 2026-12-16 (b)
+### Changed
+- Tall screens: the cockpit panel grows to cover all spare height, so the game fills the whole phone display (large canopy view on top, status and instruments below).
+- Touch take-off: keep the finger down to accelerate, then drag it ~12px up to rotate (down to brake). No fast flick needed.
+
 ## 2026-12-16
 ### Added
 - Damage model: the fighter has a hull (100%) and four systems (engine, guns, left/right wing). Enemy shots do 20%, collisions 40%; the ship only explodes when the hull reaches 0. Damaged engines slow the ship, damaged guns fire slower, a damaged wing drags the ship sideways.
