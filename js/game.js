@@ -88,7 +88,7 @@ function resize() {
   // window (desktop landscape) uses the compact PANEL_MIN strip instead. Everything else is playfield:
   // TOP view grows the world taller (H); SIDE view keeps 320x240 (its short axis is the world width).
   const tw = SIDE ? H0 : W, base = SIDE ? W : H0, T = vh / (vw / tw); // logical height available at full width
-  PANEL_H = T - base >= PANEL_ROW ? Math.round(PANEL_ROW * Math.min(1, tw / 320)) : PANEL_MIN; // portrait: the 320-wide design scaled to 240
+  PANEL_H = T - base >= PANEL_ROW ? PANEL_ROW : PANEL_MIN;
   H = SIDE ? H0 : Math.max(H0, Math.min(480, Math.floor(T - PANEL_H)));
   SW = SIDE ? H : W; SH = SIDE ? W : H;
   let s = Math.min(vw / SW, vh / (SH + PANEL_H));

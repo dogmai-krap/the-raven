@@ -300,12 +300,8 @@ function drawCockpitPanel(c) {
   }
   if (P.hitFlash > 0) P.hitFlash--;
 
-  // The panel is laid out at the landscape design size (320 wide) and scaled to fit the narrower portrait
-  // width, so the status, canopy and instrument modules look identical in both views. A compact desktop
-  // strip (PANEL_H < COMPACT_H) is drawn 1:1.
-  const k = PANEL_H >= COMPACT_H ? Math.min(1, SW / 320) : 1;
-  const y0 = 0, h = k < 1 ? PANEL_ROW : PANEL_H, SWd = SW / k;
-  c.setTransform(RES * k, 0, 0, RES * k, 0, SH * RES);
+  const y0 = SH, h = PANEL_H, SWd = SW;
+  c.setTransform(RES, 0, 0, RES, 0, 0);
   c.fillStyle = '#16181c'; c.fillRect(0, y0, SWd, h);
   c.fillStyle = '#404850'; c.fillRect(0, y0, SWd, 1);
   c.fillStyle = '#000'; c.fillRect(0, y0 + 1, SWd, 1);
