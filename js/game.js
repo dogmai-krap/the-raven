@@ -88,12 +88,12 @@ function resize() {
   // window (desktop landscape) uses the compact PANEL_MIN strip instead. Everything else is playfield:
   // TOP view grows the world taller (H); SIDE view keeps 320x240 (its short axis is the world width).
   const tw = SIDE ? H0 : W, base = SIDE ? W : H0, T = vh / (vw / tw); // logical height available at full width
-  PANEL_H = T - base >= PANEL_ROW ? PANEL_ROW : PANEL_MIN;
+  PANEL_H = PANEL_ROW; // always the full row: plane silhouette, hull zones, altimeter tape (no compact strip)
   H = SIDE ? H0 : Math.max(H0, Math.min(480, Math.floor(T - PANEL_H)));
   SW = SIDE ? H : W; SH = SIDE ? W : H;
   let s = Math.min(vw / SW, vh / (SH + PANEL_H));
   // desktop: whole-number zoom keeps pixels sharp; phones: use every pixel of the screen
-  if (s >= 1 && !matchMedia('(pointer: coarse)').matches) s = Math.floor(s);
+  if (s >= 1 && !matchMedia('(pointer: coarse)').matches) s = s >= 3 ? Math.floor(s) : Math.floor(s * 4) / 4; // quarter steps below 3x so a taller panel doesn't drop a whole zoom level
   // backing store: >= 2 px per logical px (1.5x enemies stay crisp), up to the display density
   RES = Math.max(2, Math.min(4, 2 * Math.ceil(s * (window.devicePixelRatio || 1) / 2)));
   if (cv.width !== SW * RES || cv.height !== (SH + PANEL_H) * RES) { cv.width = SW * RES; cv.height = (SH + PANEL_H) * RES; }
