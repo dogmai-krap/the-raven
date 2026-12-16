@@ -2,6 +2,12 @@
 
 Copyright (c) 2026 ph.d.park@gmail.com. All rights reserved.
 
+## 2026-12-17
+### Fixed
+- Landing/refuel scenes in portrait (TOP) view: the extra band above the scene now matches the stage backdrop (sea sky, bio-hive, or space) instead of always being blue sky.
+### Changed
+- Version 1.3.0 (versionCode 5, VERSION 1217A).
+
 ## 2026-12-16 (c)
 ### Changed
 - Richer 16-bit look: warm-highlight / cool-shadow sprite shading with a dithered gradient, additive glow on bullets and sparks, multi-blob explosions with shockwave, embers and smoke.

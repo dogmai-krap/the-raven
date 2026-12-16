@@ -23,7 +23,7 @@ const VULCAN = [null,
   [[0, 0], [-3, 0], [3, 0], [-6, -8], [6, 8], [-8, -16], [8, 16]],
   [[0, 0], [-3, 0], [3, 0], [-6, -6], [6, 6], [-8, -13], [8, 13], [-10, -22], [10, 22]]];
 
-const VERSION = '1216B'; // shown on the title screen: confirms the browser loaded this build
+const VERSION = '1217A'; // shown on the title screen: confirms the browser loaded this build
 let cv, ctx, G, P;
 
 // ---- input -------------------------------------------------------------------
@@ -560,9 +560,11 @@ function startLanding() {
 let sceneSH = 0;
 function sceneBegin(c, camX) {
   const off = SH - LH; sceneSH = SH; if (off <= 0) return;
-  c.fillStyle = SKY[0][1]; c.fillRect(0, 0, SW, off + 1);
+  const env = STAGES[G.stage].bg; // the extra band above the scene matches the stage: sky / dark cavern / open space
+  c.fillStyle = env === 0 ? SKY[0][1] : env === 1 ? '#2c0034' : '#02020e'; c.fillRect(0, 0, SW, off + 1);
+  if (env === 2) { c.fillStyle = '#7c88b8'; for (let k = 0; k < 18; k++) c.fillRect((k * 53 + 17) % SW, (k * 37 + 11) % Math.max(8, off), 1, 1); }
   c.fillStyle = '#5c8cf8';
-  for (let k = 0; k < 7; k++) { // sparse clouds in the extra sky
+  for (let k = 0; env === 0 && k < 7; k++) { // sparse clouds in the extra sky
     const w = 26 + (k * 13) % 22, x = (((k * 83 - camX * (0.12 + (k % 3) * 0.05)) % (SW + 60)) + SW + 60) % (SW + 60) - 30, y = 14 + ((k * 47) % Math.max(20, off - 24));
     c.fillRect(Math.round(x), y, w, 4); c.fillRect(Math.round(x) + 6, y - 3, w - 14, 3);
   }
