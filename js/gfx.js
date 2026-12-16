@@ -73,6 +73,9 @@ function newCanvas(w, h) {
   const c = document.createElement('canvas'); c.width = w; c.height = h; return c;
 }
 
+// Dark silhouette outlines are drawn at half opacity so they read about half as thick
+// (a logical pixel cannot be split, so the weight is reduced instead of the width).
+const OUTLINE_A = 0.5, OUTLINE_COLS = new Set(['#101018', '#1a1c2c']);
 function makeImg(rows, swap) {
   const w = Math.max(...rows.map(r => r.length)), h = rows.length;
   const c = newCanvas(w, h), x = c.getContext('2d');
@@ -80,7 +83,9 @@ function makeImg(rows, swap) {
     let ch = rows[j][i];
     if (ch === '.') continue;
     if (swap && swap[ch]) ch = swap[ch];
-    x.fillStyle = PAL[ch] || ch; x.fillRect(i, j, 1, 1);
+    const col = PAL[ch] || ch;
+    x.globalAlpha = OUTLINE_COLS.has(col) ? OUTLINE_A : 1; // hand-drawn dark outline pixels: half weight
+    x.fillStyle = col; x.fillRect(i, j, 1, 1);
   }
   return c;
 }
@@ -140,7 +145,7 @@ function shade16(src, opts = {}) {
       let n = -1;
       for (const [di, dj] of [[0, -1], [-1, 0], [1, 0], [0, 1]]) if (on(i + di, j + dj)) { n = ((j + dj) * w + i + di) * 4; break; }
       if (n < 0) continue;
-      d[k] = 20 + d[n] * 0.22; d[k + 1] = 16 + d[n + 1] * 0.2; d[k + 2] = 24 + d[n + 2] * 0.22; d[k + 3] = 255;
+      d[k] = 20 + d[n] * 0.22; d[k + 1] = 16 + d[n + 1] * 0.2; d[k + 2] = 24 + d[n + 2] * 0.22; d[k + 3] = Math.round(255 * OUTLINE_A);
     }
   }
   x.putImageData(im, 0, 0);

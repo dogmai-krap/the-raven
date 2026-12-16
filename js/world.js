@@ -161,6 +161,7 @@ const BG = {
         const key = this.tileAt(col, r);
         if (key) {
           c.drawImage(this.tiles[key], col * TS, sy);
+          if (key === 'pod') drawGlow(c, col * TS + 8, sy + 8, 15, '#d040ff', 0.3 + 0.22 * Math.sin(this.t * 0.06 + col * 1.7 + r)); // pulsing bio-glow
           if (this.stage === 0 && key.charCodeAt(0) === 119) { // 'w'ater: sparkling sun glints
             const h = hash2(col, r, 77);
             if (h < 0.16 && (((this.t >> 3) + (h * 100 | 0)) % 9) < 3) {
@@ -174,6 +175,8 @@ const BG = {
   },
   // parallax layer drawn above ground units, below aircraft
   drawOver(c) {
+    if (this.stage === 0) drawNebula(c, this.scroll, 1.4, 'shade', 0.3); // cloud shadows sliding over the sea
+    else if (this.stage === 1) drawNebula(c, this.scroll, 0.7, 'hive', 0.3, 'lighter'); // glowing spore haze
     if (this.stage === 0) {
       for (const cl of this.clouds) {
         for (let i = 0; i < cl.n; i++) {
@@ -188,7 +191,7 @@ const BG = {
         c.stroke();
       }
     } else if (this.stage === 1) {
-      for (const m of this.motes) { c.fillStyle = (m.p > 3) ? '#f878f8' : '#58d854'; c.fillRect(m.x | 0, m.y | 0, 1, 2); }
+      for (const m of this.motes) { const col = (m.p > 3) ? '#f878f8' : '#58d854'; drawGlow(c, m.x, m.y, 5, col, 0.55); c.fillStyle = col; c.fillRect(m.x | 0, m.y | 0, 1, 2); }
     }
   },
 
@@ -246,7 +249,7 @@ const BG = {
       for (let i = -1; i < SW / 16 + 1; i++) for (let j = 0; j < SH / 16; j++) {
         const h = hash2(Math.floor(px / 16) + i, j, this.seed);
         const x = Math.round(i * 16 - o), y = j * 16;
-        if (h < 0.18) { pcircle(c, x + 8, y + 8, 4, '#580058'); c.fillStyle = '#881488'; c.fillRect(x + 6, y + 6, 2, 2); }
+        if (h < 0.18) { drawGlow(c, x + 8, y + 8, 13, '#d040ff', 0.3 + 0.2 * Math.sin(this.t * 0.06 + h * 40)); pcircle(c, x + 8, y + 8, 4, '#580058'); c.fillStyle = '#881488'; c.fillRect(x + 6, y + 6, 2, 2); }
         else if (h < 0.4) { c.fillStyle = '#580058'; c.fillRect(x, y + (h * 40 | 0) % 16, 16, 1); }
       }
       for (let sx = 0; sx < SW; sx += 2) {
@@ -278,13 +281,15 @@ const BG = {
     }
   },
   drawOverSide(c) {
+    if (this.stage === 0) drawNebula(c, this.scroll, 1.4, 'shade', 0.3);
+    else if (this.stage === 1) drawNebula(c, this.scroll, 0.7, 'hive', 0.3, 'lighter');
     if (this.stage === 0) {
       for (const cl of this.clouds) for (let i = 0; i < cl.n; i++) {
         const ox = cl.x + i * 9 - cl.n * 4, oy = cl.y + ((i * 7) % 5);
         pcircle(c, ox + 2, oy + 4, 6, '#7c98d8'); pcircle(c, ox, oy + 2, 6, '#c4d4f4'); pcircle(c, ox - 1, oy, 5, '#fcfcfc');
       }
     } else if (this.stage === 1) {
-      for (const m of this.motes) { c.fillStyle = (m.p > 3) ? '#f878f8' : '#58d854'; c.fillRect(m.x | 0, m.y | 0, 2, 1); }
+      for (const m of this.motes) { const col = (m.p > 3) ? '#f878f8' : '#58d854'; drawGlow(c, m.x, m.y, 5, col, 0.55); c.fillStyle = col; c.fillRect(m.x | 0, m.y | 0, 2, 1); }
     }
   }
 };

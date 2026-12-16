@@ -6,7 +6,9 @@ Copyright (c) 2026 ph.d.park@gmail.com. All rights reserved.
 ### Changed
 - Richer 16-bit look: warm-highlight / cool-shadow sprite shading with a dithered gradient, additive glow on bullets and sparks, multi-blob explosions with shockwave, embers and smoke.
 - Space stage: dithered two-colour nebula (parallax), three twinkling star layers, shaded gas-giant planet. Sea stage: shaded clouds and sparkling sun glints on the water. New `js/vfx.js`.
-- Carrier: arrest-wire stopping distance doubled; take-off roll now reaches lift-off speed at 4/5 of the deck.
+- All stages: drifting cloud shadows over the sea, glowing spore haze / pulsing pod light / glowing motes in the hive, in both views.
+- Sprite outlines (planes, tanks, saucers) drawn at half opacity so they read about half as thick.
+- Carrier: arrest-wire stopping distance 4x the original (trap phase lasts 140 frames); take-off acceleration tuned so lift-off speed is reached at ~77% of the deck.
 
 ## 2026-12-16 (b)
 ### Changed

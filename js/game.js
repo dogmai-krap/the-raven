@@ -167,7 +167,7 @@ function addScore(n) {
 // Distances along the deck are measured forward from the stern.
 const CARR_LEN = 345, ELEV = 80, WIRES = [16, 30, 44, 58, 72], DECK_Y = 196, KT = 50;
 const TAKEOFF_V = 2.2, LAUNCH_MAX_V = 3.2;
-const LAUNCH_ACC = TAKEOFF_V * TAKEOFF_V / (2 * (CARR_LEN * 0.8 - ELEV)); // reaches liftoff speed at 4/5 of the deck
+const LAUNCH_ACC = 1.05 * TAKEOFF_V * TAKEOFF_V / (2 * (CARR_LEN * 0.8 - ELEV)); // liftoff speed at ~4/5 of the deck, then +5% acceleration
 const CAM_D = 150, TURN_T = 85; // deck scrolls once the plane is past CAM_D; TURN_T = frames of the go-around bank
 
 function drawCarrierTop(c, off, elevP) {
@@ -578,8 +578,8 @@ function updateLanding() {
       }
       break;
     case 'trap':
-      L.v += (LAND.shipV - L.v) * 0.06; L.px += L.v; // 0.06 = ~2x the old stopping distance
-      if (L.t === 70) {
+      L.v += (LAND.shipV - L.v) * 0.03; L.px += L.v; // 0.03 = 4x the original stopping distance (0.12), ~63px from the wire
+      if (L.t === 140) {
         const perfect = L.tdVy < 1.0 && L.v >= 0 && Math.abs(L.vAtWire - 2.9) <= 0.25;
         L.bonus = Math.max(5000, 20000 - L.fails * 5000) + (perfect ? 10000 : 0);
         addScore(L.bonus); AU.sfx('clear');

@@ -40,36 +40,46 @@ const BAYER4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 
 // Nebula: two overlapping gas clouds (violet/blue and ember red), quantised with an
 // ordered dither so it keeps the 16-bit look.  Returns a canvas that tiles along its long axis.
-function makeNebula(w, h, seed) {
+function makeNebula(w, h, seed, pal) {
   const cv = newCanvas(w, h), x = cv.getContext('2d'), im = x.createImageData(w, h), d = im.data;
   const px = Math.max(2, Math.round(w / 60)), py = Math.max(2, Math.round(h / 60));
-  const A = [88, 40, 190], B = [30, 110, 230], Rr = [210, 60, 90];
+  const A = pal.A, B = pal.B, Rr = pal.R;
   for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
-    const n1 = pfbm(i / 60, j / 60, px, py, seed), n2 = pfbm(i / 52 + 5, j / 52 + 9, px, py, seed + 99);
+    const u = i * px / w, v = j * py / h; // exactly one lattice period across the canvas -> seamless tiling
+    const n1 = pfbm(u, v, px, py, seed), n2 = pfbm(u + 5 * px, v + 9 * py, px, py, seed + 99);
     const dens = Math.max(0, (n1 - 0.46) * 3.2), warm = Math.max(0, (n2 - 0.55) * 4);
     const t = Math.min(1, dens + warm * 0.7), q = BAYER4[(j & 3) * 4 + (i & 3)] / 16;
     const lv = Math.floor(t * 5 + q) / 5; // 0..1 in 5 dithered steps
     if (lv <= 0) continue;
-    const k = (j * w + i) * 4, mixW = warm / (dens + warm + 0.001), mixB = Math.min(1, pnoise(i / 90, j / 90, px, py, seed + 7));
+    const k = (j * w + i) * 4, mixW = warm / (dens + warm + 0.001), mixB = Math.min(1, pnoise(u, v, px, py, seed + 7));
     for (let ch = 0; ch < 3; ch++) {
       const cool = A[ch] * (1 - mixB) + B[ch] * mixB;
       d[k + ch] = cool * (1 - mixW) + Rr[ch] * mixW;
     }
-    d[k + 3] = Math.min(255, lv * 230);
+    d[k + 3] = Math.min(255, lv * pal.a);
   }
   x.putImageData(im, 0, 0); return cv;
 }
 const NEB = {};
-function nebula(side) {
-  const k = side ? 's' : 't';
-  if (!NEB[k]) NEB[k] = side ? makeNebula(512, 240, 2026) : makeNebula(240, 512, 2026);
+// Gas / haze palettes: A,B = base hues, R = accent, a = max alpha.
+const NEB_PAL = {
+  space: { A: [88, 40, 190], B: [30, 110, 230], R: [210, 60, 90], a: 230 },     // violet / blue / ember
+  shade: { A: [6, 22, 70], B: [8, 40, 96], R: [10, 20, 60], a: 255 },           // cloud shadows over the sea
+  hive:  { A: [150, 30, 170], B: [40, 170, 90], R: [210, 40, 120], a: 255 }     // spore haze in the cavern
+};
+function nebula(side, kind) {
+  const k = kind + (side ? 's' : 't');
+  if (!NEB[k]) NEB[k] = side ? makeNebula(512, 240, 2026, NEB_PAL[kind]) : makeNebula(240, 512, 2026, NEB_PAL[kind]);
   return NEB[k];
 }
-// Draw the nebula scrolling at `par` of the ground speed. TOP: falls downward. SIDE: drifts left.
-function drawNebula(c, scroll, par) {
-  const n = nebula(SIDE);
+// Draw a haze layer scrolling at `par` of the ground speed. TOP: falls downward. SIDE: drifts left.
+// comp: composite mode ('lighter' for glowing haze); alpha: layer opacity.
+function drawNebula(c, scroll, par, kind = 'space', alpha = 1, comp = 'source-over') {
+  const n = nebula(SIDE, kind);
+  c.save(); c.globalAlpha = alpha; c.globalCompositeOperation = comp;
   if (SIDE) { let x = -((scroll * par) % 512); for (; x < SW; x += 512) c.drawImage(n, Math.round(x), 0); }
   else { let y = (scroll * par) % 512 - 512; for (; y < H; y += 512) c.drawImage(n, 0, Math.round(y)); }
+  c.restore();
 }
 
 // Three parallax star layers: dim dust, mid stars, bright twinkling stars with a cross flare.
