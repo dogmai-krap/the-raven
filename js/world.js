@@ -90,13 +90,33 @@ function genTiles(s) {
   return T;
 }
 
+// Cloud shapes: 0 = small round puff, 1 = medium row of puffs, 2 = big towering cumulus (side view only: the far backdrop, see drawSkySea).
+function cloudPuffs(cl, r) {
+  if (cl.k === 0) return [[-r * 0.5, 0, r * 0.75], [r * 0.5, 1, r * 0.6]];
+  if (cl.k === 2) {
+    const p = []; for (let i = 0; i < 7; i++) p.push([(i - 3) * r * 1.35, 2 + ((i * 5) % 3), r * 1.1]); // flat base
+    p.push([-r * 1.9, -r * 0.7, r * 1.25], [r * 0.2, -r * 1.35, r * 1.7], [r * 2.3, -r * 0.6, r * 1.3]); // towers
+    return p;
+  }
+  const p = []; for (let i = 0; i < cl.n; i++) p.push([i * 9 - cl.n * 4, (i * 7) % 5, r]);
+  return p;
+}
+// Puffs billow slowly: every puff has its own phase, so its radius breathes and it drifts a pixel or two (period ~10-20 s).
+function drawCloud(c, cl, r, t = 0) {
+  const ph = cl.ph || 0, p = cloudPuffs(cl, r).map(([dx, dy, pr], i) => {
+    const a = ph + i * 1.9, big = cl.k === 2 ? 1.5 : 1;
+    return [dx + Math.sin(t * 0.005 + a * 1.3) * 1.6 * big, dy + Math.cos(t * 0.004 + a) * 1.2 * big, pr * (1 + Math.sin(t * 0.008 + a * 2.1) * 0.1 * big)];
+  });
+  for (const [dx, dy, pr] of p) pcircle(c, cl.x + dx, cl.y + dy + 2, pr, '#bcbcbc');
+  for (const [dx, dy, pr] of p) pcircle(c, cl.x + dx, cl.y + dy, pr, '#fcfcfc');
+}
 const BG = {
   stage: 0, scroll: 0, speed: 0.6, tiles: null, t: 0, seed: 0, clouds: [], stars: [], motes: [], birds: [],
   setStage(s, variant = 0) {
     this.stage = s; this.scroll = 0; this.t = 0; this.seed = 1000 + s * 77 + variant * 911;
     this.speed = [0.6, 0.55, 0.7][s];
     this.tiles = genTiles(s);
-    this.clouds = []; for (let i = 0; i < 5; i++) this.clouds.push({ x: Math.random() * H, y: Math.random() * H, s: 0.6 + Math.random() * 0.8, n: 3 + (Math.random() * 3 | 0) });
+    this.clouds = []; for (let i = 0; i < 5; i++) this.clouds.push({ x: Math.random() * H, y: Math.random() * H, s: 0.6 + Math.random() * 0.8, n: 3 + (Math.random() * 3 | 0), k: i % 2, ph: Math.random() * 6.28 });
     this.stars = []; for (let i = 0; i < 70; i++) this.stars.push({ x: Math.random() * H, y: Math.random() * H, l: i % 3 });
     this.motes = []; for (let i = 0; i < 30; i++) this.motes.push({ x: Math.random() * H, y: Math.random() * H, p: Math.random() * 6 });
     this.birds = []; if (s === 0) for (let i = 0; i < 4; i++) this.birds.push({ x: Math.random() * W, y: Math.random() * H, sp: 0.8 + Math.random() * 0.4, ph: Math.random() * 10 });
@@ -104,7 +124,7 @@ const BG = {
   update() {
     this.t++; this.scroll += this.speed;
     if (SIDE) { this.updateSide(); return; }
-    for (const c of this.clouds) { c.y += this.speed * 1.8 * c.s; if (c.y > H + 30) { c.y = -30; c.x = Math.random() * W; } }
+    for (const c of this.clouds) { c.y += this.speed * 1.8 * c.s; if (c.y > H + 40) { c.y = -40; c.x = Math.random() * W; c.k = Math.random() * 2 | 0; } }
     for (const s of this.stars) { s.y += [0.25, 0.6, 1.3][s.l]; if (s.y > H) { s.y = 0; s.x = Math.random() * W; } }
     for (const m of this.motes) { m.y += this.speed * 2.2; m.x += Math.sin(this.t * 0.02 + m.p) * 0.3; if (m.y > H) { m.y = 0; m.x = Math.random() * W; } }
     for (const b of this.birds) { b.y += this.speed * 0.5 * b.sp; b.x += Math.sin(this.t * 0.03 + b.ph) * 0.5; if (b.y > H + 20) { b.y = -20; b.x = Math.random() * W; } }
@@ -180,12 +200,7 @@ const BG = {
     drawRelief(c, this.scroll, this.stage); // soft shadow / highlight blotches on the ground
     if (this.stage === 1) drawNebula(c, this.scroll, 0.7, 'hive', 0.2); // dark membrane haze
     if (this.stage === 0) {
-      for (const cl of this.clouds) {
-        for (let i = 0; i < cl.n; i++) {
-          const ox = cl.x + i * 9 - cl.n * 4, oy = cl.y + ((i * 7) % 5);
-          pcircle(c, ox, oy + 2, 7, '#bcbcbc'); pcircle(c, ox, oy, 7, '#fcfcfc');
-        }
-      }
+      for (const cl of this.clouds) drawCloud(c, cl, 7, this.t);
       for (const b of this.birds) {
         const wing = Math.sin(this.t * 0.2 + b.ph) * 3;
         c.strokeStyle = '#fcfcfc'; c.lineWidth = 1; c.beginPath();
@@ -201,7 +216,7 @@ const BG = {
   // World x of a screen column: wx = scroll + sx. The front layer scrolls at
   // BG.speed, exactly like ground units, so tanks stay glued to the floor.
   updateSide() {
-    for (const c of this.clouds) { c.x -= this.speed * 1.8 * c.s; if (c.x < -40) { c.x = SW + 40; c.y = 10 + Math.random() * 110; } }
+    for (const c of this.clouds) { c.x -= this.speed * 1.8 * c.s; if (c.x < -60) { c.x = SW + 60; c.k = Math.random() * 2 | 0; c.y = 10 + Math.random() * 110; } }
     for (const s of this.stars) { s.x -= [0.25, 0.6, 1.3][s.l]; if (s.x < 0) { s.x = SW; s.y = Math.random() * SH; } }
     for (const m of this.motes) { m.x -= this.speed * 2.2; m.y += Math.sin(this.t * 0.02 + m.p) * 0.3; if (m.x < 0) { m.x = SW; m.y = Math.random() * SH; } }
   },
@@ -286,10 +301,7 @@ const BG = {
   drawOverSide(c) {
     if (this.stage === 1) drawNebula(c, this.scroll, 0.7, 'hive', 0.2);
     if (this.stage === 0) {
-      for (const cl of this.clouds) for (let i = 0; i < cl.n; i++) {
-        const ox = cl.x + i * 9 - cl.n * 4, oy = cl.y + ((i * 7) % 5);
-        pcircle(c, ox, oy + 2, 6, '#bcbcbc'); pcircle(c, ox, oy, 6, '#fcfcfc');
-      }
+      for (const cl of this.clouds) drawCloud(c, cl, 6, this.t);
     } else if (this.stage === 1) {
       for (const m of this.motes) { c.fillStyle = (m.p > 3) ? '#7c3c88' : '#3c7c4c'; c.fillRect(m.x | 0, m.y | 0, 2, 1); }
     }
@@ -305,6 +317,10 @@ function drawSkySea(c, sc, t) {
     c.fillStyle = SKY[i][1]; c.fillRect(0, y0, SW, y1 - y0);
   }
   pcircle(c, 250, 104, 12, '#fce4a0'); pcircle(c, 250, 104, 9, '#fcfcfc');
+  for (let i = 0; i < 3; i++) { // towering cumulus on the far horizon, drifting very slowly (side view only)
+    const span = SW + 200, x = Math.round((((i * 190 - sc * 0.05) % span) + span) % span) - 100;
+    drawCloud(c, { x, y: 92 + ((i * 23) % 26), k: 2, ph: i * 2.1 }, 8, t);
+  }
   for (let sx = 0; sx < SW; sx += 2) { // distant islands
     const v = fbm((sc * 0.15 + sx) * 0.02, 7.1, 4242);
     if (v > 0.55) { const h = Math.round((v - 0.55) * 70); c.fillStyle = '#005800'; c.fillRect(sx, HORIZON - h, 2, h); c.fillStyle = '#00a800'; c.fillRect(sx, HORIZON - h, 2, 1); }
