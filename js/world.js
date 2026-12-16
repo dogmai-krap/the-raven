@@ -144,9 +144,11 @@ const BG = {
       if (c < wl - 1 || c > re) return 'bone';
       if (c === wl - 1) return 'edgeL';
       if (c === re) return 'edgeR';
+      if (r < 40) return 'flesh'; // clear cavern floor around the carrier at the start
       const v = fbm(c * 0.3, r * 0.2, s + 3);
       return v > 0.68 ? 'pod' : (v > 0.5 ? 'vein' : 'flesh');
     }
+    if (r < 40) return null; // open space around the carrier at the start
     const m = ((r % 36) + 36) % 36;
     if (m < 2) return 'girder';
     const v = fbm(c * 0.25, r * 0.14, s);
@@ -227,12 +229,14 @@ const BG = {
       const v = fbm(wx * 0.008, 3.3, s);
       return v > 0.55 ? Math.min(44, 12 + Math.round((v - 0.55) * 160)) : 12;
     }
+    if (wx < 900) return this.stage === 1 ? 14 : 12; // flat ground / open space around the carrier
     if (this.stage === 1) return 14 + Math.round(fbm(wx * 0.02, 1.5, s) * 30);
     const b = Math.floor(wx / 48);
     return 12 + (hash2(b, 0, s) < 0.35 ? 0 : 8 + (hash2(b, 1, s) * 14 | 0));
   },
   ceilH(wx) {
     const s = this.seed;
+    if (wx < 900) return this.stage === 1 ? 10 : 0; // open cavern / open space around the carrier
     if (this.stage === 1) return 10 + Math.round(fbm(wx * 0.02, 9.5, s) * 28);
     if (this.stage === 2) { const b = Math.floor(wx / 64); return hash2(b, 5, s) < 0.6 ? 0 : 14 + (hash2(b, 6, s) * 14 | 0); }
     return 0;

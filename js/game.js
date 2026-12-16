@@ -171,8 +171,12 @@ const LAUNCH_ACC = 1.05 * TAKEOFF_V * TAKEOFF_V / (2 * (CARR_LEN * 0.8 - ELEV));
 const CAM_D = 150, TURN_T = 85; // deck scrolls once the plane is past CAM_D; TURN_T = frames of the go-around bank
 
 function drawCarrierTop(c, off, elevP) {
-  const cx = W / 2, y0 = Math.round(H - 10 - CARR_LEN + off), y1 = Math.round(H - 10 + off), t = G.t;
-  for (let k = 0; k < 8; k++) { // wake
+  const cx = W / 2, y0 = Math.round(H - 10 - CARR_LEN + off), y1 = Math.round(H - 10 + off), t = G.t, env = STAGES[G.stage].bg;
+  if (env === 2) for (const sx of [-12, 12]) { // orbital station: stern thrusters instead of a wake
+    const fl = 6 + ((t >> 1) & 3) * 2; drawGlow(c, cx + sx, y1 + 6, 16, '#5aa0ff', 0.6);
+    c.fillStyle = '#9cd0ff'; c.fillRect(cx + sx - 2, y1 + 2, 4, fl); c.fillStyle = '#fcfcfc'; c.fillRect(cx + sx - 1, y1 + 2, 2, fl >> 1);
+  }
+  if (env === 0) for (let k = 0; k < 8; k++) { // wake
     c.fillStyle = k & 1 ? '#b8f8f8' : '#fcfcfc';
     const w = 18 + k * 6, o = ((t >> 2) + k) % 3;
     c.fillRect(cx - w / 2, y1 + 2 + k * 5 + o, 4, 2); c.fillRect(cx + w / 2 - 4, y1 + 2 + k * 5 + o, 4, 2);
@@ -212,10 +216,15 @@ function drawCarrierTop(c, off, elevP) {
 }
 // side profile, screen space; xs = stern screen x. o.wireCol(w) lets the landing colour the cables.
 function drawCarrierSide(c, xs, o = {}) {
-  const xb = xs + CARR_LEN, t = G.t;
+  const xb = xs + CARR_LEN, t = G.t, env = o.env || 0;
+  if (env === 2) { // orbital station: stern thrusters
+    const fl = 8 + ((t >> 1) & 3) * 3; drawGlow(c, xs - 6, DECK_Y + 14, 20, '#5aa0ff', 0.6);
+    c.fillStyle = '#9cd0ff'; c.fillRect(Math.round(xs) - fl, DECK_Y + 11, fl, 3); c.fillRect(Math.round(xs) - fl, DECK_Y + 19, fl, 3);
+    c.fillStyle = '#fcfcfc'; c.fillRect(Math.round(xs) - (fl >> 1), DECK_Y + 12, fl >> 1, 1); c.fillRect(Math.round(xs) - (fl >> 1), DECK_Y + 20, fl >> 1, 1);
+  }
   for (let y = DECK_Y + 3; y < SH; y++) {
     const k = y - DECK_Y - 3, l = Math.round(xs + 2 + k * 0.4), r = Math.round(xb + 8 - k * 0.9);
-    c.fillStyle = y >= SH - 12 ? (y >= SH - 5 ? '#5c0c10' : '#881400') : (k < 2 ? '#202020' : k < 12 ? '#555a6a' : k < 26 ? '#454a58' : '#363a46'); c.fillRect(l, y, r - l, 1);
+    c.fillStyle = y >= SH - 12 && env !== 2 ? (y >= SH - 5 ? '#5c0c10' : '#881400') : (k < 2 ? '#202020' : k < 12 ? '#555a6a' : k < 26 ? '#454a58' : '#363a46'); c.fillRect(l, y, r - l, 1);
     if (k >= 2 && y < SH - 12 && ((y + (l >> 1)) & 1) === 0 && (k === 12 || k === 26)) { c.fillStyle = k === 12 ? '#454a58' : '#363a46'; c.fillRect(l, y, r - l, 1); } // dithered band edge
   }
   c.fillStyle = '#202020'; for (let x = xs + 14; x < xb - 24; x += 12) c.fillRect(Math.round(x), DECK_Y + 9, 3, 2);
@@ -238,6 +247,7 @@ function drawCarrierSide(c, xs, o = {}) {
     c.fillStyle = o.wireCol ? o.wireCol(w) : '#fcd800'; c.fillRect(x, DECK_Y - 1, 1, 1);
   }
   if (o.elevP !== undefined && o.elevP < 1) { c.fillStyle = '#000'; c.fillRect(Math.round(xs + ELEV - 9), DECK_Y, 18, 3); }
+  if (env !== 0) return;
   c.fillStyle = '#fcfcfc'; // bow wave + stern wake
   for (let k = 0; k < 6; k++) c.fillRect(Math.round(xs - 6 - k * 8 - ((t >> 2) % 8)), SH - 12 + (k % 2) * 3, 5, 1);
   c.fillRect(Math.round(xb - 4), SH - 13, 8, 1); c.fillRect(Math.round(xb + 2 + ((t >> 3) & 1)), SH - 11, 4, 1);
@@ -247,7 +257,7 @@ function drawCarrier(c, front) {
   const L = G.launch, elevP = L && L.st === 'elev' ? Math.min(1, L.t / 90) : 1;
   if (!SIDE) { if (!front) drawCarrierTop(c, G.carrier.off, elevP); return; }
   const xs = carrierSternX();
-  if (!front) drawCarrierSide(c, xs, { elevP });
+  if (!front) drawCarrierSide(c, xs, { elevP, env: STAGES[G.stage].bg });
   else if (elevP < 1) { // hull in front of the elevator shaft hides the rising plane
     c.fillStyle = '#404040'; c.fillRect(Math.round(xs + ELEV - 12), DECK_Y + 3, 24, 16);
     c.fillStyle = '#202020'; c.fillRect(Math.round(xs + ELEV - 12), DECK_Y + 3, 24, 2);
@@ -303,8 +313,7 @@ function updateLaunch() {
       if (SIDE) P.x += (W * 0.5 - P.x) * 0.05;
       if (L.t >= 90) {
         G.phase = 'fight'; G.phaseT = 0; P.inv = 60; G.launch = null;
-        if (G.stage !== 0) { G.carrier = null; G.fadeIn = 30; } // cut from the sea to the stage's own backdrop
-      }
+        }
       break;
   }
 }
@@ -1033,29 +1042,16 @@ function drawHUD(c) {
   }
 }
 
-// Stages 2/3 (cave, space) have no sea: the takeoff happens over open water, then fades into the stage.
-function launchAtSea() { return G.phase === 'launch' && G.stage !== 0; }
-function drawSeaTop(c, sc) {
-  c.fillStyle = '#1838b8'; c.fillRect(0, 0, SW, SH);
-  const rl = reliefImg('water'); for (let y = (sc % 512) - 512; y < SH; y += 512) c.drawImage(rl, 0, Math.round(y)); // depth + crests, scrolling with the sea
-  c.fillStyle = '#3c78f8';
-  for (let y = -8, row = 0; y < SH + 8; y += 8, row++) {
-    const yy = Math.round(y + (sc % 8)), o = (row * 11) % 24;
-    for (let x = -24 + o; x < SW; x += 24) c.fillRect(x, yy, 5, 1);
-  }
-}
 function drawFade(c) {
   let a = 0;
   const L = G.launch;
-  if (L && L.st === 'lift' && G.stage !== 0 && L.t > 60) a = (L.t - 60) / 30;
-  else if (G.fadeIn > 0) a = G.fadeIn / 30;
+  if (G.fadeIn > 0) a = G.fadeIn / 30;
   if (a > 0) { c.globalAlpha = Math.min(1, a); c.fillStyle = '#000'; c.fillRect(0, 0, SW, SH); c.globalAlpha = 1; }
 }
 function drawWorld(c) {
   c.fillStyle = '#000'; c.fillRect(0, 0, SW, SH);
-  if (launchAtSea()) { if (SIDE) drawSkySea(c, BG.scroll, G.t); else drawSeaTop(c, BG.scroll); }
-  else if (SIDE) BG.drawSide(c); else BG.draw(c);
-  if (!launchAtSea() && STAGES[G.stage].tint) { c.save(); c.globalCompositeOperation = 'multiply'; c.fillStyle = STAGES[G.stage].tint; c.fillRect(0, 0, SW, SH); c.restore(); }
+  if (SIDE) BG.drawSide(c); else BG.draw(c);
+  if (STAGES[G.stage].tint) { c.save(); c.globalCompositeOperation = 'multiply'; c.fillStyle = STAGES[G.stage].tint; c.fillRect(0, 0, SW, SH); c.restore(); }
   inSim(c, () => { for (const e of G.enemies) if (e.ground) drawEnemy(c, e); });
   if (G.carrier) drawCarrier(c, false);
   if (G.phase !== 'launch') { if (SIDE) BG.drawOverSide(c); else BG.drawOver(c); }
