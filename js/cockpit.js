@@ -7,7 +7,7 @@ let PANEL_H = 58; // one row of equal-height modules; everything else is playfie
 const PANEL_MIN = 29, PANEL_ROW = 58, COMPACT_H = 44; // PANEL_ROW: status, canopy and instruments share one 52px-high row
 const ZONES = ['eng', 'gun', 'lw', 'rw'];
 const ZONE_NAME = { eng: 'ENG', gun: 'GUN', lw: 'L-W', rw: 'R-W' };
-const CK = { roll: 0, pitch: 0, lastY: null, alt: 0 };
+const CK = { roll: 0, pitch: 0, lastY: null, lastX: null, alt: 0 };
 
 function resetDamage() { P.hp = 100; P.zones = { eng: 0, gun: 0, lw: 0, rw: 0 }; P.hitFlash = 0; }
 function repairShip() { P.hp = 100; for (const k of ZONES) P.zones[k] = 0; }
@@ -197,7 +197,7 @@ function drawTankerAhead(c, cx, hy, w, h, x, y, S, fb) {
 
 function drawCockpitView(c, x, y, w, h) {
   const lnd = G.state === 'landing' && G.land, ref = lnd && G.land.kind === 'refuel';
-  const st = lnd ? 0 : Math.min(2, G.stage | 0), pal = CK_SKY[st], S = w / 77;
+  const st = lnd ? 0 : (STAGES[G.stage] ? STAGES[G.stage].bg : 0), pal = CK_SKY[st], S = w / 77;
   c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip();
   const cx = x + w / 2, cy = y + h / 2, hz = CK.pitch;
   drawHorizon(c, cx, cy, w, CK.roll, hz, pal, st === 2);
@@ -245,7 +245,7 @@ function drawCockpitView(c, x, y, w, h) {
 function f2(w) { return w / 7; }
 
 function drawInstruments(c, x, y, w, h) {
-  const lnd = G.state === 'landing' && G.land, st = lnd ? 0 : Math.min(2, G.stage | 0);
+  const lnd = G.state === 'landing' && G.land, st = lnd ? 0 : (STAGES[G.stage] ? STAGES[G.stage].bg : 0);
   const compact = h < COMPACT_H, r = Math.floor(Math.min(h / 2 - (compact ? 2 : 3), 21)), gx = x + r + 3, gy = y + h / 2 - (compact ? 0 : 1);
   // artificial horizon ball
   c.save(); c.beginPath(); c.arc(gx, gy, r, 0, Math.PI * 2); c.clip();
@@ -293,9 +293,16 @@ function drawCockpitPanel(c) {
     // smooth flight attitude from player motion
     if (CK.lastY == null || P.dead) CK.lastY = P.y;
     const vy = P.y - CK.lastY; CK.lastY = P.y;
-    CK.roll += ((-(P.bank || 0) * 0.28) - CK.roll) * 0.1;
-    CK.pitch += (Math.max(-10, Math.min(10, vy * 3)) - CK.pitch) * 0.1;
-    const base = [4000, 1500, 60000][Math.min(2, G.stage | 0)];
+    if (SIDE) { // side view: moving up / down the screen is a climb / dive -> the horizon pitches (no roll)
+      if (CK.lastX == null || P.dead) CK.lastX = P.x;
+      const vx = P.x - CK.lastX; CK.lastX = P.x;
+      CK.roll += (0 - CK.roll) * 0.1;
+      CK.pitch += (Math.max(-10, Math.min(10, -vx * 5)) - CK.pitch) * 0.1; // + = nose up (horizon drops)
+    } else {
+      CK.roll += ((-(P.bank || 0) * 0.28) - CK.roll) * 0.1;
+      CK.pitch += (Math.max(-10, Math.min(10, vy * 3)) - CK.pitch) * 0.1;
+    }
+    const base = [4000, 1500, 60000][(STAGES[G.stage] ? STAGES[G.stage].bg : 0)];
     CK.alt += (base + (H - P.y) * 14 + Math.sin(G.t * 0.02) * 40 - CK.alt) * 0.08;
   }
   if (P.hitFlash > 0) P.hitFlash--;

@@ -105,7 +105,7 @@ function toggleFull() {
 }
 
 // ---- view mode -------------------------------------------------------------------
-function loadView() { try { return localStorage.getItem('strato_view') === 'side'; } catch (e) { return false; } }
+function loadView() { return false; } // the game always starts in TOP view (the VIEW toggle only lasts for the session)
 let VIEW_PREF = false;
 function setView(side) {
   SIDE = side;
@@ -113,7 +113,6 @@ function setView(side) {
 }
 function toggleView() {
   VIEW_PREF = !SIDE; setView(VIEW_PREF); AU.sfx('select'); G.viewToast = 90;
-  try { localStorage.setItem('strato_view', VIEW_PREF ? 'side' : 'top'); } catch (e) { }
 }
 // run fn with the sim -> screen transform (rotation in side view)
 function inSim(c, fn) { c.save(); if (SIDE) c.transform(0, 1, -1, 0, SW, 0); fn(); c.restore(); }
@@ -351,7 +350,8 @@ function playerHit(dmg = 20) {
 
 // Side view: the nose pitches with the cockpit horizon tilt (see drawPlayer), so shots leave along the nose.
 // aimAng() = nose angle in sim terms (0 = straight ahead, + = toward +x); noseVec turns a (lateral, forward) offset into a sim offset.
-function aimAng() { return SIDE && G.phase !== 'launch' ? -CK.roll * 1.1 : 0; }
+function noseTilt() { return SIDE && G.phase !== 'launch' ? -CK.pitch * 0.031 : 0; } // side view: nose angle on screen (+ = clockwise = nose down), follows the cockpit pitch
+function aimAng() { return noseTilt(); }
 function noseVec(a, u, v) { return [u * Math.cos(a) + v * Math.sin(a), u * Math.sin(a) - v * Math.cos(a)]; }
 function fireWeapons(held) {
   if (P.fireCd > 0) P.fireCd--;
@@ -869,9 +869,7 @@ function viewBtnHit() { return touch.tap && touch.tapX > SW - VIEW_BTN.w - 4 && 
 function updateTitle() {
   moveStars([0.3, 0.7, 1.5]);
   if (viewBtnHit()) { toggleView(); return; }
-  if (keys.ShiftLeft || keys.ShiftRight) { // Shift + 1..5: start at that stage (test)
-    for (let k = 1; k <= STAGES.length; k++) if (pressed['Digit' + k]) { startGame(k - 1); return; }
-  }
+  for (let k = 1; k <= STAGES.length; k++) if (pressed['Digit' + k] || pressed['Numpad' + k]) { startGame(k - 1); return; } // 1..5: start at that stage
   if (hit('start') || touch.tap) startGame(0);
 }
 function updateGameOver() {
@@ -961,7 +959,7 @@ function drawPlayer(c) {
   const lk = playerLook(); if (lk.hide) return;
   upright(c, P.x, P.y, () => {
     if (SIDE) {
-      c.save(); c.rotate(lk.pitch + (G.phase === 'launch' ? 0 : -CK.roll * 1.1)); // side view: lateral movement = climb/dive, nose follows the cockpit horizon tilt
+      c.save(); c.rotate(lk.pitch + noseTilt()); // side view: moving up/down = climb/dive, the nose follows the cockpit horizon pitch
       if (lk.turn) { const cs = Math.cos(lk.turn); c.scale(Math.abs(cs) < 0.12 ? 0.12 * (cs < 0 ? -1 : 1) : cs, 1); } // banking away: the profile squashes through edge-on and comes out facing back
       drawPlayerSide(c, lk); c.restore();
     }
@@ -1199,7 +1197,7 @@ function drawTitle(c) {
     drawSpr(c, SPR.player, cx, y);
   }
   if (blink(20)) textS(c, 'PRESS Z OR TAP TO START', cx, s ? 130 : 200, '#fcfcfc', 1, 'center');
-  const lines = [['ARROWS', 'MOVE'], ['Z / SPACE', 'FIRE (HOLD)'], ['X', 'BOMB'], ['V', 'VIEW TOP / SIDE'], ['P', 'PAUSE'], ['M / F', 'MUTE / FULLSCREEN'], ['SHIFT+1-5', 'START AT STAGE']];
+  const lines = [['ARROWS', 'MOVE'], ['Z / SPACE', 'FIRE (HOLD)'], ['X', 'BOMB'], ['V', 'VIEW TOP / SIDE'], ['P', 'PAUSE'], ['M / F', 'MUTE / FULLSCREEN'], ['1-5', 'START AT STAGE']];
   const ly = s ? 148 : 224, lx = s ? 148 : 108;
   lines.forEach(([k, v], i) => { text(c, k, lx, ly + i * 10, '#3cbcfc', 1, 'right'); text(c, v, lx + 10, ly + i * 10, '#bcbcbc'); });
   text(c, '(C) 2026 ph.d.park@gmail.com', cx, SH - 10, '#bcbcbc', 1, 'center');

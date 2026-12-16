@@ -12,10 +12,12 @@ Copyright (c) 2026 ph.d.park@gmail.com. All rights reserved.
 - Clouds: small puffs and medium rows in both views; big towering cumulus only in side view, as the farthest backdrop drifting very slowly behind the islands (also on take-off, landing and refuelling).
 - Clouds billow: every puff slowly breathes in size and drifts a pixel or two on its own phase (more for the big cumulus), so the shapes keep changing.
 - Coast side view: layered mountains (hazy blue far ridge, craggy teal rock, forested foothills) behind the sea, and dappled-foliage forest hills as the terrain; also seen on take-off, landing and refuelling.
-- Side view: the nose pitches with the cockpit tilt and vulcan, laser and missiles now leave along the nose direction at the moment of firing; shots are drawn along their own heading.
+- Side view: moving up/down now pitches the cockpit horizon and gyroscope (no more left/right roll); the nose follows that pitch and vulcan, laser and missiles now leave along the nose direction at the moment of firing; shots are drawn along their own heading.
 - Take-off now happens inside each stage's own backdrop: the carrier sits in the bio-hive cavern (stages 2 and 4) and in the orbital station (stages 3 and 5) instead of open sea, with stern thrusters in space; no more black cut when lifting off.
+- Title: press 1-5 (or the numpad) to start at that stage, no Shift needed; the game always starts in TOP view.
+- Cockpit: the sky palette and altitude now follow the stage's backdrop (stage 4 showed the space palette over the hive).
 - Sprite outlines are now truly half as thick: sprites are stored at 2x and each outline pixel keeps only the half facing the body (planes, enemies, tanks, bullets).
-- Banking: the player aircraft follows the cockpit horizon roll (top view: planform narrows and the lowered wing shades; side view: nose pitches with the tilt).
+- Banking: the player aircraft follows the cockpit horizon roll (top view: planform narrows and the lowered wing shades; side view: nose pitches with the cockpit).
 - Take-off, landing and refuelling scenes: dithered sea/sky with sun glitter and far clouds, shaded carrier (deck, hull, island, glowing lights and beacon), hull shadow, arrestor-wire sparks, afterburner glow, tanker contrails and connection glow.
 - Carrier: arrest-wire stopping distance 4x the original (trap phase lasts 140 frames); take-off acceleration tuned so lift-off speed is reached at ~77% of the deck.
 

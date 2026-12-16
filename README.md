@@ -26,10 +26,10 @@ firefox index.html
 | Arrow keys / WASD | Move |
 | Z / Space (hold) | Fire |
 | X | Bomb (damages everything on screen, clears bullets, brief invulnerability) |
-| V | Switch view: TOP (vertical scroll) <-> SIDE (left-to-right scroll). Also the VIEW button at the top right of the title screen; the choice is saved |
+| V | Switch view: TOP (vertical scroll) <-> SIDE (left-to-right scroll). Also the VIEW button at the top right of the title screen; the game always starts in TOP view |
 | P / Esc | Pause |
 | M / F | Mute / fullscreen |
-| Shift+1..5 on the title | Start at that stage (testing) |
+| 1..5 on the title | Start at that stage (testing) |
 | 9 during play | Warp to the boss (debug) |
 | 8 during play | Jump to the landing mission (debug) |
 
