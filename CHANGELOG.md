@@ -2,6 +2,12 @@
 
 Copyright (c) 2026 ph.d.park@gmail.com. All rights reserved.
 
+## 2026-12-16 (c)
+### Changed
+- Richer 16-bit look: warm-highlight / cool-shadow sprite shading with a dithered gradient, additive glow on bullets and sparks, multi-blob explosions with shockwave, embers and smoke.
+- Space stage: dithered two-colour nebula (parallax), three twinkling star layers, shaded gas-giant planet. Sea stage: shaded clouds and sparkling sun glints on the water. New `js/vfx.js`.
+- Carrier: arrest-wire stopping distance doubled; take-off roll now reaches lift-off speed at 4/5 of the deck.
+
 ## 2026-12-16 (b)
 ### Changed
 - Tall screens: the cockpit panel grows to cover all spare height, so the game fills the whole phone display (large canopy view on top, status and instruments below).

@@ -1,0 +1,129 @@
+'use strict';
+// ---------------------------------------------------------------------------
+// Visual richness helpers: additive glow, dithered nebula backdrop, twinkling
+// star layers, shaded planet and multi-blob explosions.  Pure canvas, no assets.
+// ---------------------------------------------------------------------------
+const hexRGB = h => { h = h.replace('#', ''); return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)]; };
+
+// ---- additive glow ---------------------------------------------------------------
+const GLOW_CACHE = new Map();
+function glowImg(col, r) {
+  const key = col + r; let img = GLOW_CACHE.get(key);
+  if (img) return img;
+  const s = r * 2; img = newCanvas(s, s);
+  const x = img.getContext('2d'), [R, G, B] = hexRGB(col), g = x.createRadialGradient(r, r, 0, r, r, r);
+  g.addColorStop(0, `rgba(${R},${G},${B},0.95)`); g.addColorStop(0.3, `rgba(${R},${G},${B},0.5)`);
+  g.addColorStop(0.65, `rgba(${R},${G},${B},0.14)`); g.addColorStop(1, `rgba(${R},${G},${B},0)`);
+  x.fillStyle = g; x.fillRect(0, 0, s, s);
+  GLOW_CACHE.set(key, img); return img;
+}
+function drawGlow(c, x, y, r, col, a = 1) {
+  r = Math.max(2, Math.round(r)); if (a <= 0) return;
+  c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha = Math.min(1, a);
+  c.drawImage(glowImg(col, r), Math.round(x) - r, Math.round(y) - r); c.restore();
+}
+
+// ---- tileable noise (so a prerendered backdrop can scroll forever) ---------------
+function pnoise(x, y, px, py, s) {
+  const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi;
+  const h = (a, b) => hash2(((a % px) + px) % px, ((b % py) + py) % py, s);
+  const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+  const a = h(xi, yi), b = h(xi + 1, yi), c = h(xi, yi + 1), d = h(xi + 1, yi + 1);
+  return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+}
+function pfbm(x, y, px, py, s) {
+  let v = 0, amp = 0.5, tot = 0;
+  for (let o = 0; o < 4; o++) { v += pnoise(x * (1 << o), y * (1 << o), px << o, py << o, s + o * 31) * amp; tot += amp; amp *= 0.5; }
+  return v / tot;
+}
+const BAYER4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+
+// Nebula: two overlapping gas clouds (violet/blue and ember red), quantised with an
+// ordered dither so it keeps the 16-bit look.  Returns a canvas that tiles along its long axis.
+function makeNebula(w, h, seed) {
+  const cv = newCanvas(w, h), x = cv.getContext('2d'), im = x.createImageData(w, h), d = im.data;
+  const px = Math.max(2, Math.round(w / 60)), py = Math.max(2, Math.round(h / 60));
+  const A = [88, 40, 190], B = [30, 110, 230], Rr = [210, 60, 90];
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+    const n1 = pfbm(i / 60, j / 60, px, py, seed), n2 = pfbm(i / 52 + 5, j / 52 + 9, px, py, seed + 99);
+    const dens = Math.max(0, (n1 - 0.46) * 3.2), warm = Math.max(0, (n2 - 0.55) * 4);
+    const t = Math.min(1, dens + warm * 0.7), q = BAYER4[(j & 3) * 4 + (i & 3)] / 16;
+    const lv = Math.floor(t * 5 + q) / 5; // 0..1 in 5 dithered steps
+    if (lv <= 0) continue;
+    const k = (j * w + i) * 4, mixW = warm / (dens + warm + 0.001), mixB = Math.min(1, pnoise(i / 90, j / 90, px, py, seed + 7));
+    for (let ch = 0; ch < 3; ch++) {
+      const cool = A[ch] * (1 - mixB) + B[ch] * mixB;
+      d[k + ch] = cool * (1 - mixW) + Rr[ch] * mixW;
+    }
+    d[k + 3] = Math.min(255, lv * 230);
+  }
+  x.putImageData(im, 0, 0); return cv;
+}
+const NEB = {};
+function nebula(side) {
+  const k = side ? 's' : 't';
+  if (!NEB[k]) NEB[k] = side ? makeNebula(512, 240, 2026) : makeNebula(240, 512, 2026);
+  return NEB[k];
+}
+// Draw the nebula scrolling at `par` of the ground speed. TOP: falls downward. SIDE: drifts left.
+function drawNebula(c, scroll, par) {
+  const n = nebula(SIDE);
+  if (SIDE) { let x = -((scroll * par) % 512); for (; x < SW; x += 512) c.drawImage(n, Math.round(x), 0); }
+  else { let y = (scroll * par) % 512 - 512; for (; y < H; y += 512) c.drawImage(n, 0, Math.round(y)); }
+}
+
+// Three parallax star layers: dim dust, mid stars, bright twinkling stars with a cross flare.
+const STAR_COL = [['#2c3050', '#38406c'], ['#7c88b8', '#a0b0e0'], ['#fcfcfc', '#bce0ff']];
+function drawStars(c, stars, t) {
+  for (let i = 0; i < stars.length; i++) {
+    const s = stars[i], x = s.x | 0, y = s.y | 0, tw = ((t >> 3) + i) % 7 === 0 ? 1 : 0;
+    c.fillStyle = STAR_COL[s.l][tw]; c.fillRect(x, y, 1, 1);
+    if (s.l === 2) {
+      if (i % 5 === 0) { c.fillStyle = '#7ca0e8'; c.fillRect(x - 1, y, 3, 1); c.fillRect(x, y - 1, 1, 3); c.fillStyle = '#fcfcfc'; c.fillRect(x, y, 1, 1); }
+      if (i % 11 === 0) drawGlow(c, x, y, 6, '#6890ff', 0.5);
+    }
+  }
+}
+
+// Gas-giant planet with terminator shading, banding and an atmospheric rim.
+function drawPlanet(c, cx, cy, r) {
+  pcircle(c, cx, cy, r + 2, '#1c2a78');
+  drawGlow(c, cx, cy, r * 1.5, '#3068f0', 0.35);
+  pcircle(c, cx, cy, r, '#0a1050');
+  pcircle(c, cx - 2, cy - 2, r - 3, '#1840b8');
+  pcircle(c, cx - 5, cy - 5, Math.round(r * 0.72), '#2c70f0');
+  pcircle(c, cx - 9, cy - 9, Math.round(r * 0.34), '#68b8ff');
+  c.save(); c.beginPath(); c.arc(cx, cy, r - 1, 0, Math.PI * 2); c.clip();
+  c.fillStyle = 'rgba(8,10,40,0.5)'; for (let k = -3; k <= 3; k += 2) c.fillRect(cx - r, cy + k * (r / 5), r * 2, 2);
+  c.fillStyle = 'rgba(0,0,20,0.55)'; c.beginPath(); c.arc(cx + r * 0.55, cy + r * 0.45, r * 1.05, 0, Math.PI * 2); c.fill(); // night side
+  c.restore();
+}
+
+// ---- explosions ---------------------------------------------------------------
+// Each boom() spawns a few blobs; every blob ages through white -> yellow -> orange -> red -> smoke.
+function makeBlobs(size) {
+  const n = Math.min(10, 3 + (size / 3 | 0)), out = [];
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * Math.PI * 2, d = i === 0 ? 0 : Math.random() * size * 0.85;
+    out.push({ ox: Math.cos(a) * d, oy: Math.sin(a) * d, r: size * (i === 0 ? 0.85 : 0.35 + Math.random() * 0.4), dl: i === 0 ? 0 : Math.random() * 0.35 });
+  }
+  return out;
+}
+const EX_RAMP = [ // [maxAge, outer, mid, core]
+  [0.14, '#fff4c8', '#ffffff', '#ffffff'], [0.34, '#fcd800', '#fff0a0', '#ffffff'], [0.58, '#fc7418', '#fcc030', '#fff0a0'],
+  [0.8, '#a81c00', '#e0481c', '#fc9838'], [1.01, '#2c2830', '#3c3840', '#58545c']
+];
+function drawBoom(c, f) {
+  const p = f.t / f.dur, big = f.size >= 14;
+  if (p < 0.6) drawGlow(c, f.x, f.y, f.size * (2.4 + p), '#ff8a30', (1 - p / 0.6) * 0.9);
+  if (big && p < 0.55) { c.save(); c.globalAlpha = 0.7 * (1 - p / 0.55); pring(c, f.x, f.y, f.size * (0.6 + 2.6 * p), '#ffe8b0'); c.restore(); }
+  for (const b of f.bl) {
+    const q = (p - b.dl) / (1 - b.dl); if (q < 0 || q >= 1) continue;
+    const r = Math.max(1, b.r * (0.35 + 0.65 * Math.sqrt(q))), smoke = q > 0.8;
+    const e = EX_RAMP.find(s => q < s[0]), x = f.x + b.ox, y = f.y + b.oy - (smoke ? (q - 0.8) * f.size * 1.2 : 0);
+    if (smoke) { c.save(); c.globalAlpha = 1 - (q - 0.8) / 0.2; }
+    pcircle(c, x, y, r, e[1]);
+    if (r > 3) { pcircle(c, x - r * 0.12, y - r * 0.18, r * 0.66, e[2]); pcircle(c, x - r * 0.24, y - r * 0.3, r * 0.3, e[3]); }
+    if (smoke) c.restore();
+  }
+}

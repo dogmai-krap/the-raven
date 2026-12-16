@@ -167,6 +167,7 @@ function addScore(n) {
 // Distances along the deck are measured forward from the stern.
 const CARR_LEN = 345, ELEV = 80, WIRES = [16, 30, 44, 58, 72], DECK_Y = 196, KT = 50;
 const TAKEOFF_V = 2.2, LAUNCH_MAX_V = 3.2;
+const LAUNCH_ACC = TAKEOFF_V * TAKEOFF_V / (2 * (CARR_LEN * 0.8 - ELEV)); // reaches liftoff speed at 4/5 of the deck
 const CAM_D = 150, TURN_T = 85; // deck scrolls once the plane is past CAM_D; TURN_T = frames of the go-around bank
 
 function drawCarrierTop(c, off, elevP) {
@@ -255,7 +256,7 @@ function updateLaunch() {
     case 'roll':
       P.x = deckX();
       if (brake) L.spd = Math.max(0, L.spd - 0.12);                  // wheel brakes (aircraft cannot reverse)
-      else if (gas) L.spd = Math.min(LAUNCH_MAX_V, L.spd + 0.07);
+      else if (gas) L.spd = Math.min(LAUNCH_MAX_V, L.spd + LAUNCH_ACC);
       else L.spd = Math.max(0, L.spd - 0.03);
       L.d += L.spd;
       G.carrier.off = Math.max(0, L.d - CAM_D); P.y = H - 10 - L.d + G.carrier.off; // camera follows the plane down the long deck
@@ -577,7 +578,7 @@ function updateLanding() {
       }
       break;
     case 'trap':
-      L.v += (LAND.shipV - L.v) * 0.12; L.px += L.v;
+      L.v += (LAND.shipV - L.v) * 0.06; L.px += L.v; // 0.06 = ~2x the old stopping distance
       if (L.t === 70) {
         const perfect = L.tdVy < 1.0 && L.v >= 0 && Math.abs(L.vAtWire - 2.9) <= 0.25;
         L.bonus = Math.max(5000, 20000 - L.fails * 5000) + (perfect ? 10000 : 0);
@@ -945,6 +946,7 @@ function drawPlayer(c) {
 function drawPB(c) {
   for (const b of G.pb) {
     const x = Math.round(b.x), y = Math.round(b.y);
+    drawGlow(c, x, y, b.kind === 'l' ? 11 : 7, b.kind === 'l' ? '#3c9cff' : b.kind === 'm' ? '#ff8a30' : '#ffd040', b.kind === 'l' ? 0.6 : 0.5);
     if (b.kind === 'v') { c.fillStyle = '#fcd800'; c.fillRect(x - 1, y - 3, 2, 6); c.fillStyle = '#fcfcfc'; c.fillRect(x - 1, y - 3, 2, 2); }
     else if (b.kind === 'l') {
       c.fillStyle = '#0058f8'; c.fillRect(x - (b.w >> 1) - 1, y - 7, b.w + 2, 14);
@@ -955,7 +957,7 @@ function drawPB(c) {
 }
 function drawEB(c) {
   const f = (G.t >> 2) & 1;
-  for (const b of G.eb) drawSpr(c, b.big ? (f ? SPR.ebBigA : SPR.ebBigB) : (f ? SPR.ebA : SPR.ebB), b.x, b.y);
+  for (const b of G.eb) { drawGlow(c, b.x, b.y, b.big ? 10 : 7, '#ff3c70', 0.55); drawSpr(c, b.big ? (f ? SPR.ebBigA : SPR.ebBigB) : (f ? SPR.ebA : SPR.ebB), b.x, b.y); }
 }
 function drawGauge(c, x, y, w, v, lo, hi, zLo, zHi, zCol = '#58d854') {
   const X = q => x + Math.round((Math.max(lo, Math.min(hi, q)) - lo) / (hi - lo) * w);

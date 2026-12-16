@@ -150,15 +150,25 @@ const BG = {
     return H - ((this.spawnRow() * TS + 8) - this.scroll); },
   draw(c) {
     if (this.stage === 2) {
-      c.fillStyle = '#000010'; c.fillRect(0, 0, W, H);
-      for (const s of this.stars) { c.fillStyle = ['#404040', '#7c7c7c', '#fcfcfc'][s.l]; c.fillRect(s.x | 0, s.y | 0, 1, 1); }
+      c.fillStyle = '#02020e'; c.fillRect(0, 0, W, H);
+      drawNebula(c, this.scroll, 0.35);
+      drawStars(c, this.stars, this.t);
     }
     const r0 = Math.floor(this.scroll / TS), rows = Math.ceil(H / TS) + 1;
     for (let k = 0; k <= rows; k++) {
       const r = r0 + k, sy = Math.round(H - (r * TS - this.scroll) - TS);
       for (let col = 0; col < 15; col++) {
         const key = this.tileAt(col, r);
-        if (key) { c.drawImage(this.tiles[key], col * TS, sy); }
+        if (key) {
+          c.drawImage(this.tiles[key], col * TS, sy);
+          if (this.stage === 0 && key.charCodeAt(0) === 119) { // 'w'ater: sparkling sun glints
+            const h = hash2(col, r, 77);
+            if (h < 0.16 && (((this.t >> 3) + (h * 100 | 0)) % 9) < 3) {
+              const gx = col * TS + (hash2(col, r, 5) * 12 | 0) + 2, gy = sy + (hash2(col, r, 6) * 12 | 0) + 2;
+              c.fillStyle = '#b8f8ff'; c.fillRect(gx, gy, 2, 1); c.fillStyle = '#fcfcfc'; c.fillRect(gx + 1, gy, 1, 1);
+            }
+          }
+        }
       }
     }
   },
@@ -168,7 +178,7 @@ const BG = {
       for (const cl of this.clouds) {
         for (let i = 0; i < cl.n; i++) {
           const ox = cl.x + i * 9 - cl.n * 4, oy = cl.y + ((i * 7) % 5);
-          pcircle(c, ox, oy + 2, 7, '#bcbcbc'); pcircle(c, ox, oy, 7, '#fcfcfc');
+          pcircle(c, ox + 2, oy + 4, 7, '#7c98d8'); pcircle(c, ox, oy + 2, 7, '#c4d4f4'); pcircle(c, ox - 1, oy, 6, '#fcfcfc');
         }
       }
       for (const b of this.birds) {
@@ -247,10 +257,11 @@ const BG = {
         if (tooth) { c.fillStyle = '#fce4a0'; c.fillRect(sx, ch, 2, 3); c.fillRect(sx, SH - fh - 3, 2, 3); }
       }
     } else {
-      c.fillStyle = '#000010'; c.fillRect(0, 0, SW, SH);
-      for (const s of this.stars) { c.fillStyle = ['#404040', '#7c7c7c', '#fcfcfc'][s.l]; c.fillRect(s.x | 0, s.y | 0, 1, 1); }
+      c.fillStyle = '#02020e'; c.fillRect(0, 0, SW, SH);
+      drawNebula(c, sc, 0.35);
+      drawStars(c, this.stars, this.t);
       const plx = Math.round(SW - 60 - (sc * 0.03) % (SW + 120)) + 60;
-      pcircle(c, plx, 70, 34, '#0000a8'); pcircle(c, plx - 6, 66, 28, '#0058f8'); pcircle(c, plx - 12, 60, 10, '#3cbcfc');
+      drawPlanet(c, plx, 70, 34);
       for (let sx = 0; sx < SW; sx += 2) {
         const wx = sc + sx, fh = this.floorH(wx), ch = this.ceilH(wx), seam = Math.floor(wx) % 16 < 2;
         c.fillStyle = '#7c7c7c'; c.fillRect(sx, SH - fh, 2, fh);
@@ -270,7 +281,7 @@ const BG = {
     if (this.stage === 0) {
       for (const cl of this.clouds) for (let i = 0; i < cl.n; i++) {
         const ox = cl.x + i * 9 - cl.n * 4, oy = cl.y + ((i * 7) % 5);
-        pcircle(c, ox, oy + 2, 6, '#bcbcbc'); pcircle(c, ox, oy, 6, '#fcfcfc');
+        pcircle(c, ox + 2, oy + 4, 6, '#7c98d8'); pcircle(c, ox, oy + 2, 6, '#c4d4f4'); pcircle(c, ox - 1, oy, 5, '#fcfcfc');
       }
     } else if (this.stage === 1) {
       for (const m of this.motes) { c.fillStyle = (m.p > 3) ? '#f878f8' : '#58d854'; c.fillRect(m.x | 0, m.y | 0, 2, 1); }

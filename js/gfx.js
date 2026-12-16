@@ -120,18 +120,20 @@ function shade16(src, opts = {}) {
     dep[j * w + i] = r;
   }
   const dv = (i, j) => (i >= 0 && j >= 0 && i < w && j < h) ? dep[j * w + i] : 0;
-  const LIGHT = [222, 214, 198]; // highlight target stays inside the comfort palette band
+  const LIGHT = [255, 238, 196], SHADE = [26, 22, 64]; // warm key light, cool blue-violet shadow (hue shift)
+  const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
   for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
     const k = (j * w + i) * 4;
     if (a0[j * w + i]) {
       if (opts.shade === false) continue;
       const dot = (dv(i + 1, j) - dv(i - 1, j)) + (dv(i, j + 1) - dv(i, j - 1));
-      const step = dot >= 2 ? 2 : dot > 0 ? 1 : dot <= -2 ? -2 : dot < 0 ? -1 : 0;
-      const grad = 1.05 - 0.12 * (j / h);
+      const step = dot >= 3 ? 3 : dot >= 2 ? 2 : dot > 0 ? 1 : dot <= -2 ? -2 : dot < 0 ? -1 : 0;
+      // top-to-bottom gradient, quantised to 4 bands with an ordered dither between them
+      const gq = Math.floor((j / h) * 4 + BAYER[(j & 3) * 4 + (i & 3)] / 16 - 0.25) / 4, grad = 1.07 - 0.2 * Math.max(0, gq);
       for (let q = 0; q < 3; q++) {
         let v = d[k + q] * grad;
-        if (step > 0) v = v + (LIGHT[q] - v) * (step === 2 ? 0.36 : 0.17);
-        else if (step < 0) v *= step === -2 ? 0.58 : 0.78;
+        if (step > 0) v = v + (LIGHT[q] - v) * (step === 3 ? 0.62 : step === 2 ? 0.38 : 0.17);
+        else if (step < 0) { const m = step === -2 ? 0.45 : 0.22; v = (v * (1 - m) + SHADE[q] * m) * (step === -2 ? 0.85 : 0.93); }
         d[k + q] = Math.max(0, Math.min(255, v));
       }
     } else { // outline pixel: darkened colour of the neighbouring body

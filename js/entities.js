@@ -301,8 +301,8 @@ function drawItemAt(c, it, x, y) {
 
 // ---- effects ----------------------------------------------------------------------
 function boom(x, y, size = 8, snd = true) {
-  G.fx.push({ k: 'ex', x, y, t: 0, dur: 16 + size, size });
-  const cols = ['#fcd800', '#fc9838', '#fcfcfc', '#7c7c7c'];
+  G.fx.push({ k: 'ex', x, y, t: 0, dur: 16 + size, size, bl: makeBlobs(size) });
+  const cols = ['#fcd800', '#fc9838', '#fcfcfc', '#fc5818'];
   for (let i = 0; i < size; i++) {
     const a = rnd(Math.PI * 2), s = rnd(0.5, 2.5);
     G.fx.push({ k: 'deb', x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, t: 0, dur: 20 + (rnd(20) | 0), col: cols[i % 4] });
@@ -323,12 +323,14 @@ function drawFx(c) {
   for (const f of G.fx) {
     const p = f.t / f.dur;
     if (f.k === 'ex') {
-      const r = f.size * (0.35 + 0.65 * Math.sqrt(p));
-      const cols = p < 0.15 ? ['#fcfcfc', '#fcfcfc'] : p < 0.4 ? ['#fcd800', '#fcfcfc'] : p < 0.7 ? ['#fc9838', '#fcd800'] : p < 0.85 ? ['#d82800', '#fc9838'] : ['#404040', '#202020'];
-      pcircle(c, f.x, f.y, r, cols[0]);
-      if (p < 0.85) pcircle(c, f.x, f.y - r * 0.2, r * 0.5, cols[1]);
-    } else if (f.k === 'deb') { c.fillStyle = f.col; c.fillRect(f.x | 0, f.y | 0, 2, 2); }
+      drawBoom(c, f);
+    } else if (f.k === 'deb') {
+      c.fillStyle = '#3c2018'; c.fillRect((f.x - f.vx * 2) | 0, (f.y - f.vy * 2) | 0, 1, 1); // short ember trail
+      c.fillStyle = f.col; c.fillRect(f.x | 0, f.y | 0, 2, 2);
+      if (p < 0.5) drawGlow(c, f.x, f.y, 4, '#ff7a20', 0.5 * (1 - p * 2));
+    }
     else if (f.k === 'spark') {
+      drawGlow(c, f.x, f.y, 7, '#ffd060', 0.8);
       c.fillStyle = f.t & 1 ? '#fcfcfc' : '#fcd800';
       c.fillRect((f.x | 0) - 2, f.y | 0, 5, 1); c.fillRect(f.x | 0, (f.y | 0) - 2, 1, 5);
     } else if (f.k === 'txt') upright(c, f.x, f.y, () => text(c, f.str, 0, -f.t * 0.4, f.col, 1, 'center'));
