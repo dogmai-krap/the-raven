@@ -113,7 +113,7 @@ function drawCloud(c, cl, r, t = 0) {
 const BG = {
   stage: 0, scroll: 0, speed: 0.6, tiles: null, t: 0, seed: 0, clouds: [], stars: [], motes: [], birds: [],
   setStage(s, variant = 0) {
-    this.stage = s; this.scroll = 0; this.t = 0; this.seed = 1000 + s * 77 + variant * 911;
+    this.stage = s; this.flat = false; this.scroll = 0; this.t = 0; this.seed = 1000 + s * 77 + variant * 911;
     this.speed = [0.6, 0.55, 0.7][s];
     this.tiles = genTiles(s);
     this.clouds = []; for (let i = 0; i < 5; i++) this.clouds.push({ x: Math.random() * H, y: Math.random() * H, s: 0.6 + Math.random() * 0.8, n: 3 + (Math.random() * 3 | 0), k: i % 2, ph: Math.random() * 6.28 });
@@ -229,20 +229,19 @@ const BG = {
       const v = fbm(wx * 0.008, 3.3, s);
       return v > 0.55 ? Math.min(44, 12 + Math.round((v - 0.55) * 160)) : 12;
     }
-    if (wx < 900) return this.stage === 1 ? 14 : 12; // flat ground / open space around the carrier
+    if (this.flat || wx < 900) return this.stage === 1 ? 14 : 12; // flat ground / open space around the carrier
     if (this.stage === 1) return 14 + Math.round(fbm(wx * 0.02, 1.5, s) * 30);
     const b = Math.floor(wx / 48);
     return 12 + (hash2(b, 0, s) < 0.35 ? 0 : 8 + (hash2(b, 1, s) * 14 | 0));
   },
   ceilH(wx) {
     const s = this.seed;
-    if (wx < 900) return this.stage === 1 ? 10 : 0; // open cavern / open space around the carrier
+    if (this.flat || wx < 900) return this.stage === 1 ? 10 : 0; // open cavern / open space around the carrier
     if (this.stage === 1) return 10 + Math.round(fbm(wx * 0.02, 9.5, s) * 28);
     if (this.stage === 2) { const b = Math.floor(wx / 64); return hash2(b, 5, s) < 0.6 ? 0 : 14 + (hash2(b, 6, s) * 14 | 0); }
     return 0;
   },
-  drawSide(c) {
-    const sc = this.scroll;
+  drawSide(c, sc = this.scroll) {
     if (this.stage === 0) {
       drawSkySea(c, sc, this.t);
       drawHills(c, sc, wx => this.floorH(wx), this.seed);

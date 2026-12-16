@@ -197,7 +197,7 @@ function drawTankerAhead(c, cx, hy, w, h, x, y, S, fb) {
 
 function drawCockpitView(c, x, y, w, h) {
   const lnd = G.state === 'landing' && G.land, ref = lnd && G.land.kind === 'refuel';
-  const st = lnd ? 0 : (STAGES[G.stage] ? STAGES[G.stage].bg : 0), pal = CK_SKY[st], S = w / 77;
+  const st = STAGES[G.stage] ? STAGES[G.stage].bg : 0, pal = CK_SKY[st], S = w / 77;
   c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip();
   const cx = x + w / 2, cy = y + h / 2, hz = CK.pitch;
   drawHorizon(c, cx, cy, w, CK.roll, hz, pal, st === 2);
@@ -245,7 +245,7 @@ function drawCockpitView(c, x, y, w, h) {
 function f2(w) { return w / 7; }
 
 function drawInstruments(c, x, y, w, h) {
-  const lnd = G.state === 'landing' && G.land, st = lnd ? 0 : (STAGES[G.stage] ? STAGES[G.stage].bg : 0);
+  const lnd = G.state === 'landing' && G.land, st = STAGES[G.stage] ? STAGES[G.stage].bg : 0;
   const compact = h < COMPACT_H, r = Math.floor(Math.min(h / 2 - (compact ? 2 : 3), 21)), gx = x + r + 3, gy = y + h / 2 - (compact ? 0 : 1);
   // artificial horizon ball
   c.save(); c.beginPath(); c.arc(gx, gy, r, 0, Math.PI * 2); c.clip();

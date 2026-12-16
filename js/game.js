@@ -180,11 +180,12 @@ function drawCarrierTop(c, off, elevP) {
     const w = 18 + k * 6, o = ((t >> 2) + k) % 3;
     c.fillRect(cx - w / 2, y1 + 2 + k * 5 + o, 4, 2); c.fillRect(cx + w / 2 - 4, y1 + 2 + k * 5 + o, 4, 2);
   }
+  const bowHw = y => y - y0 < 6 ? 20 + (y - y0) : 26; // squared-off flight-deck end with chamfered corners
   c.globalAlpha = 0.3; c.fillStyle = '#001040'; // hull shadow on the water
-  for (let y = y0; y <= y1; y += 1) { const hw = y < y0 + 40 ? Math.max(3, Math.round(26 * (y - y0) / 40)) : 26; c.fillRect(cx - hw + 7, y + 5, hw * 2, 1); }
+  for (let y = y0; y <= y1; y += 1) { const hw = bowHw(y); c.fillRect(cx - hw + 7, y + 5, hw * 2, 1); }
   c.globalAlpha = 1;
   for (let y = y0; y <= y1; y++) {
-    const hw = y < y0 + 40 ? Math.max(3, Math.round(26 * (y - y0) / 40)) : 26;
+    const hw = bowHw(y);
     c.fillStyle = '#3c404c'; c.fillRect(cx - hw, y, hw * 2, 1);
     if (hw > 3) {
       c.fillStyle = '#6c7084'; c.fillRect(cx - hw + 2, y, hw * 2 - 4, 1);
@@ -194,6 +195,7 @@ function drawCarrierTop(c, off, elevP) {
       c.fillStyle = '#505466'; c.fillRect(cx + hw - 3, y, 1, 1);
     }
   }
+  c.fillStyle = '#b8bccc'; c.fillRect(cx - 19, y0, 38, 1); // lit deck-edge line along the squared bow
   for (let y = y0 + 48; y < y1 - 8; y += 24) { // deck-edge lights
     if (y < -8 || y > H + 8) continue;
     const on = ((t >> 4) + (y >> 3)) & 1;
@@ -547,7 +549,7 @@ const LAND = { safeLo: 2.4, safeHi: 3.4, stall: 2.3, hardVy: 1.9, shipV: 1.0, pl
 function startLanding() {
   G.state = 'landing'; G.phaseT = 0; // works in both views: portrait draws the scene bottom-aligned (see sceneBegin)
   G.eb.length = 0; G.pb.length = 0; G.enemies.length = 0; G.items.length = 0; G.fx.length = 0; G.delayed.length = 0;
-  G.carrier = null; G.shake = 0; G.flash = 0;
+  G.carrier = null; G.shake = 0; G.flash = 0; BG.flat = true;
   G.land = { fails: 0, bonus: 0 };
   if (STAGES[G.stage].land === 'tanker') { G.land.kind = 'refuel'; resetRefuel(); G.land.msg = 'RENDEZVOUS WITH TANKER'; G.land.msgT = 150; }
   else { resetApproach(); G.land.msg = 'RETURN TO CARRIER'; G.land.msgT = 150; }
@@ -583,6 +585,7 @@ function landRetry() {
 }
 function landHook(L) { return L.px - 10 - L.cx; } // tail hook, measured from the stern
 function updateLanding() {
+  BG.t++; BG.updateSide(); // keeps stars / spores / clouds of the backdrop moving
   if (G.land.kind === 'refuel') { updateRefuel(); return; }
   const L = G.land; L.t++; G.phaseT++; if (L.msgT > 0 && L.msgT < 999) L.msgT--;
   if (G.shake > 0) G.shake--;
@@ -747,10 +750,15 @@ function drawTanker(c, x, y) {
   c.globalAlpha = 1;
   c.restore();
 }
+// Landing and refuelling happen in the stage's own backdrop: sea + sky, bio-hive cavern or orbital station.
+function drawLandBackdrop(c, camX) {
+  if (STAGES[G.stage].bg === 0) drawSkySea(c, camX, G.t); else BG.drawSide(c, camX);
+  if (STAGES[G.stage].tint) { c.save(); c.globalCompositeOperation = 'multiply'; c.fillStyle = STAGES[G.stage].tint; c.fillRect(0, 0, SW, SH); c.restore(); }
+}
 function drawRefuel(c) {
   const L = G.land, camX = L.px - LAND.planeX, cx = SW / 2;
   sceneBegin(c, camX);
-  drawSkySea(c, camX, G.t);
+  drawLandBackdrop(c, camX);
   const sx = L.tx - camX, d = drogueAt(L);
   let dx = d.x - camX, dy = d.y;
   const ax = sx + REF.hoseX, ay = L.ty + REF.hoseY;
@@ -771,8 +779,7 @@ function drawRefuel(c) {
     c.fillStyle = '#303840'; c.fillRect(X - 4, Y - 1, 3, 2);
     if (L.st === 'plug' && blink(8)) { c.fillStyle = '#58d854'; c.fillRect(X - 5, Y - 1, 1, 2); drawGlow(c, X - 4, Y, 9, '#58d854', 0.7); }
   }
-  c.fillStyle = '#fcfcfc';
-  for (let k = 0; k < 12; k++) { const x = ((k * 31 - camX * 1.2) % SW + SW) % SW; c.fillRect(x | 0, SH - 6 + (k % 3) * 2, 6, 1); }
+  if (STAGES[G.stage].bg === 0) { c.fillStyle = '#fcfcfc'; for (let k = 0; k < 12; k++) { const x = ((k * 31 - camX * 1.2) % SW + SW) % SW; c.fillRect(x | 0, SH - 6 + (k % 3) * 2, 6, 1); } } // surf (sea only)
   if (!L.hide) {
     c.save(); c.translate(LAND.planeX, Math.round(L.py) - 1);
     c.rotate(L.st === 'plug' ? 0 : Math.max(-0.3, Math.min(0.35, L.vy * 0.15)));
@@ -817,7 +824,7 @@ function drawRefuel(c) {
   } else if (L.st === 'abort') textS(c, 'NO REFUEL BONUS', cx, 176, '#7c7c7c', 1, 'center');
 }
 function finishLanding() {
-  G.land = null; G.fx.length = 0; repairShip();
+  BG.flat = false; G.land = null; G.fx.length = 0; repairShip();
   if (SIDE !== VIEW_PREF) setView(VIEW_PREF);
   endStage();
 }
@@ -1110,11 +1117,11 @@ function drawLanding(c) {
   if (G.land.kind === 'refuel') { drawRefuel(c); return; }
   const L = G.land, camX = L.px - LAND.planeX, cx = SW / 2;
   sceneBegin(c, camX);
-  drawSkySea(c, camX, G.t);
+  drawLandBackdrop(c, camX);
   const xs = Math.round(L.cx - camX);
   if (xs < SW + 60 && xs + CARR_LEN > -80) {
     const wireCol = w => (L.st === 'snap' && w === L.wire) ? '#d82800' : ((L.st === 'trap' || L.st === 'done') && w === L.wire ? '#58d854' : '#fcd800');
-    drawCarrierSide(c, xs, { wireCol });
+    drawCarrierSide(c, xs, { wireCol, env: STAGES[G.stage].bg });
     const hx = Math.round(LAND.planeX - 12), wx = xs + L.wire;
     if ((L.st === 'trap' || L.st === 'snap') && L.t < 34) { // sparks where the hook bites the wire
       const sx0 = L.st === 'snap' ? wx : hx, k = 1 - L.t / 34;
@@ -1129,8 +1136,7 @@ function drawLanding(c) {
       pline(c, wx, DECK_Y - 1, wx - 10, DECK_Y - 4 + a, '#fcd800'); pline(c, wx, DECK_Y - 1, wx + 10, DECK_Y - 4 - a, '#fcd800');
     }
   }
-  c.fillStyle = '#fcfcfc'; // surf in front
-  for (let k = 0; k < 12; k++) { const x = ((k * 31 - camX * 1.2) % SW + SW) % SW; c.fillRect(x | 0, SH - 6 + (k % 3) * 2, 6, 1); }
+  if (STAGES[G.stage].bg === 0) { c.fillStyle = '#fcfcfc'; for (let k = 0; k < 12; k++) { const x = ((k * 31 - camX * 1.2) % SW + SW) % SW; c.fillRect(x | 0, SH - 6 + (k % 3) * 2, 6, 1); } } // surf (sea only)
   if (!L.hide) {
     c.save(); c.translate(LAND.planeX, Math.round(L.py) - 1);
     const onDeck = L.st === 'roll' || L.st === 'trap' || L.st === 'done' || (L.st === 'snap' && L.vy === 0);

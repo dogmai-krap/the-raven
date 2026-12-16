@@ -16,6 +16,8 @@ Copyright (c) 2026 ph.d.park@gmail.com. All rights reserved.
 - Take-off now happens inside each stage's own backdrop: the carrier sits in the bio-hive cavern (stages 2 and 4) and in the orbital station (stages 3 and 5) instead of open sea, with stern thrusters in space; no more black cut when lifting off.
 - Title: press 1-5 (or the numpad) to start at that stage, no Shift needed; the game always starts in TOP view.
 - Cockpit: the sky palette and altitude now follow the stage's backdrop (stage 4 showed the space palette over the hive).
+- Landing and aerial-refuelling missions use the stage's own backdrop (sea and sky, bio-hive cavern, orbital station, with the stage tint), the landing carrier and the cockpit palette match it.
+- Top-view carrier: the flight deck now ends in a flat, squared-off bow with chamfered corners instead of a pencil point.
 - Sprite outlines are now truly half as thick: sprites are stored at 2x and each outline pixel keeps only the half facing the body (planes, enemies, tanks, bullets).
 - Banking: the player aircraft follows the cockpit horizon roll (top view: planform narrows and the lowered wing shades; side view: nose pitches with the cockpit).
 - Take-off, landing and refuelling scenes: dithered sea/sky with sun glitter and far clouds, shaded carrier (deck, hull, island, glowing lights and beacon), hull shadow, arrestor-wire sparks, afterburner glow, tanker contrails and connection glow.
