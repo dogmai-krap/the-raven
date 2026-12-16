@@ -7,6 +7,7 @@ Copyright (c) 2026 ph.d.park@gmail.com. All rights reserved.
 - Richer 16-bit look: warm-highlight / cool-shadow sprite shading with a dithered gradient, additive glow on bullets and sparks, multi-blob explosions with shockwave, embers and smoke.
 - Space stage: dithered two-colour nebula (parallax), three twinkling star layers, shaded gas-giant planet. Sea stage: shaded clouds and sparkling sun glints on the water. New `js/vfx.js`.
 - All stages: drifting cloud shadows over the sea, glowing spore haze / pulsing pod light / glowing motes in the hive, in both views.
+- Ground relief on every stage: dithered shadow/highlight maps locked to the scrolling ground (top view), depth-shaded hills, cavern walls and hull plating with dithered band edges (side view).
 - Sprite outlines (planes, tanks, saucers) drawn at half opacity so they read about half as thick.
 - Carrier: arrest-wire stopping distance 4x the original (trap phase lasts 140 frames); take-off acceleration tuned so lift-off speed is reached at ~77% of the deck.
 

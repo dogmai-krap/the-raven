@@ -175,6 +175,7 @@ const BG = {
   },
   // parallax layer drawn above ground units, below aircraft
   drawOver(c) {
+    drawRelief(c, this.scroll, this.stage); // soft shadow / highlight blotches on the ground
     if (this.stage === 0) drawNebula(c, this.scroll, 1.4, 'shade', 0.3); // cloud shadows sliding over the sea
     else if (this.stage === 1) drawNebula(c, this.scroll, 0.7, 'hive', 0.3, 'lighter'); // glowing spore haze
     if (this.stage === 0) {
@@ -228,9 +229,7 @@ const BG = {
         const wx = sc + sx, h = this.floorH(wx);
         if (h <= 12) continue;
         const top = SH - h;
-        c.fillStyle = '#005800'; c.fillRect(sx, top, 2, h);
-        c.fillStyle = '#00a800'; c.fillRect(sx, top + 2, 2, Math.max(0, h - 14));
-        c.fillStyle = '#58d854'; c.fillRect(sx, top, 2, 2);
+        shadeColumn(c, sx, top, h, ['#a8f088', '#58d854', '#30b828', '#00a800', '#008810', '#006810', '#005800'], false, 5);
         c.fillStyle = '#fce4a0'; c.fillRect(sx, SH - 16, 2, 4);
         const b = Math.floor(wx / 40);
         if (Math.floor(wx) % 40 < 2 && hash2(b, 2, this.seed) < 0.5 && h > 22) { // palm tree
@@ -254,7 +253,8 @@ const BG = {
       }
       for (let sx = 0; sx < SW; sx += 2) {
         const wx = sc + sx, ch = this.ceilH(wx), fh = this.floorH(wx), tooth = (Math.floor(wx / 2) % 4) === 0;
-        c.fillStyle = '#881400'; c.fillRect(sx, 0, 2, ch); c.fillRect(sx, SH - fh, 2, fh);
+        const WALL = ['#d05028', '#b02c10', '#881400', '#6c0c10', '#500818', '#3c0818'];
+        shadeColumn(c, sx, ch, ch, WALL, true, 6); shadeColumn(c, sx, SH - fh, fh, WALL, false, 6);
         c.fillStyle = '#ac7c00'; c.fillRect(sx, ch - 7, 2, 2); c.fillRect(sx, SH - fh + 5, 2, 2);
         c.fillStyle = '#580058'; c.fillRect(sx, ch - 2, 2, 2); c.fillRect(sx, SH - fh, 2, 2);
         if (tooth) { c.fillStyle = '#fce4a0'; c.fillRect(sx, ch, 2, 3); c.fillRect(sx, SH - fh - 3, 2, 3); }
@@ -267,13 +267,13 @@ const BG = {
       drawPlanet(c, plx, 70, 34);
       for (let sx = 0; sx < SW; sx += 2) {
         const wx = sc + sx, fh = this.floorH(wx), ch = this.ceilH(wx), seam = Math.floor(wx) % 16 < 2;
-        c.fillStyle = '#7c7c7c'; c.fillRect(sx, SH - fh, 2, fh);
-        c.fillStyle = '#bcbcbc'; c.fillRect(sx, SH - fh, 2, 1);
+        shadeColumn(c, sx, SH - fh, fh, ['#dce4f4', '#a8b0c4', '#7c8094', '#60667a', '#484e62'], false, 5);
+        c.fillStyle = '#f4f8ff'; c.fillRect(sx, SH - fh, 2, 1);
         c.fillStyle = '#404040'; c.fillRect(sx, SH - 4, 2, 4);
         if (seam) { c.fillStyle = '#404040'; c.fillRect(sx, SH - fh + 1, 1, fh); }
         if (Math.floor(wx) % 48 === 24 || Math.floor(wx) % 48 === 25) { c.fillStyle = (this.t >> 5) & 1 ? '#fcd800' : '#d82800'; c.fillRect(sx, SH - fh + 4, 2, 2); }
         if (ch > 0) {
-          c.fillStyle = '#404040'; c.fillRect(sx, 0, 2, ch);
+          shadeColumn(c, sx, ch, ch, ['#7c8094', '#60667a', '#484e62', '#363a4c', '#2a2e3e'], true, 5);
           if (Math.floor(wx) % 6 < 2) { c.fillStyle = '#fcd800'; c.fillRect(sx, ch - 6, 2, 4); }
           c.fillStyle = '#202020'; c.fillRect(sx, ch - 1, 2, 1);
         }

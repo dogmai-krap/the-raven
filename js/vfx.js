@@ -41,7 +41,7 @@ const BAYER4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 // Nebula: two overlapping gas clouds (violet/blue and ember red), quantised with an
 // ordered dither so it keeps the 16-bit look.  Returns a canvas that tiles along its long axis.
 function makeNebula(w, h, seed, pal) {
-  const cv = newCanvas(w, h), x = cv.getContext('2d'), im = x.createImageData(w, h), d = im.data;
+  const cv = newCanvas(w, h), x = cv.getContext('2d'), im = x.createImageData(w, h), d = im.data; seed = pal.seed || seed;
   const px = Math.max(2, Math.round(w / 60)), py = Math.max(2, Math.round(h / 60));
   const A = pal.A, B = pal.B, Rr = pal.R;
   for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
@@ -65,7 +65,14 @@ const NEB = {};
 const NEB_PAL = {
   space: { A: [88, 40, 190], B: [30, 110, 230], R: [210, 60, 90], a: 230 },     // violet / blue / ember
   shade: { A: [6, 22, 70], B: [8, 40, 96], R: [10, 20, 60], a: 255 },           // cloud shadows over the sea
-  hive:  { A: [150, 30, 170], B: [40, 170, 90], R: [210, 40, 120], a: 255 }     // spore haze in the cavern
+  hive:  { A: [150, 30, 170], B: [40, 170, 90], R: [210, 40, 120], a: 255 },    // spore haze in the cavern
+  // ground relief maps (drawn locked to the scrolling ground): D = soft shadow blotches, L = soft highlights
+  coastD: { A: [4, 24, 70], B: [6, 40, 60], R: [8, 30, 40], a: 255, seed: 11 },
+  coastL: { A: [200, 235, 255], B: [255, 240, 200], R: [180, 230, 255], a: 255, seed: 12 },
+  hiveD:  { A: [30, 0, 40], B: [50, 0, 30], R: [20, 0, 30], a: 255, seed: 21 },
+  hiveL:  { A: [200, 60, 200], B: [120, 200, 90], R: [230, 80, 140], a: 255, seed: 22 },
+  steelD: { A: [10, 14, 30], B: [16, 20, 40], R: [8, 10, 24], a: 255, seed: 31 },
+  steelL: { A: [150, 190, 255], B: [190, 210, 255], R: [170, 200, 240], a: 255, seed: 32 }
 };
 function nebula(side, kind) {
   const k = kind + (side ? 's' : 't');
@@ -80,6 +87,25 @@ function drawNebula(c, scroll, par, kind = 'space', alpha = 1, comp = 'source-ov
   if (SIDE) { let x = -((scroll * par) % 512); for (; x < SW; x += 512) c.drawImage(n, Math.round(x), 0); }
   else { let y = (scroll * par) % 512 - 512; for (; y < H; y += 512) c.drawImage(n, 0, Math.round(y)); }
   c.restore();
+}
+
+// Ground relief: shadow + highlight blotches locked to the scrolling ground (breaks up the tile repetition).
+function drawRelief(c, scroll, stage) {
+  const k = ['coast', 'hive', 'steel'][stage];
+  drawNebula(c, scroll, 1, k + 'D', 0.34);
+  drawNebula(c, scroll, 1, k + 'L', 0.16, 'lighter');
+}
+// Side-view terrain column: colour ramp by depth from the surface, with a dithered row at each band edge.
+// edge = y of the surface, len = column height, up = true when the surface is the column's bottom (ceilings).
+function shadeColumn(c, sx, edge, len, ramp, up, step = 6) {
+  if (len <= 0) return;
+  const dir = up ? -1 : 1, odd = (sx >> 1) & 1;
+  for (let k = 0, d0 = 0; d0 < len; k++, d0 += step) {
+    const d1 = Math.min(len, d0 + step), col = ramp[Math.min(k, ramp.length - 1)];
+    c.fillStyle = col;
+    if (up) c.fillRect(sx, edge - d1, 2, d1 - d0); else c.fillRect(sx, edge + d0, 2, d1 - d0);
+    if (k > 0 && odd) { c.fillStyle = ramp[Math.min(k - 1, ramp.length - 1)]; c.fillRect(sx, up ? edge - d0 - 1 : edge + d0, 1, 1); } // checker dither on the band edge
+  }
 }
 
 // Three parallax star layers: dim dust, mid stars, bright twinkling stars with a cross flare.
