@@ -7,7 +7,7 @@ Copyright (c) 2026 ph.d.park@gmail.com. All rights reserved.
 - Richer 16-bit look: warm-highlight / cool-shadow sprite shading with a dithered gradient, additive glow on bullets and sparks, multi-blob explosions with shockwave, embers and smoke.
 - Space stage: dithered two-colour nebula (parallax), three twinkling star layers, shaded gas-giant planet. Sea stage: shaded clouds and sparkling sun glints on the water. New `js/vfx.js`.
 - Hive: dark membrane haze; motes are dim and no longer glow (they were mistaken for enemy shots). Removed the neon pod glow.
-- Coast: removed the dark cloud-shadow layer; terrain-specific effects instead (top: sea depth + sparse wave crests, hill shading on land; side: dithered sky to hazy horizon, sun glow and glitter path, pale far islands, depth-ramped sea).
+- Coast: removed the dark cloud-shadow layer; sea-only effects (top: depth + sparse wave crests; side: depth-ramped sea, sun glitter path, brighter crests near the horizon). Sky, hills/islands and clouds are back to the original flat look.
 - Ground relief on every stage: dithered shadow/highlight maps locked to the scrolling ground (top view), depth-shaded hills, cavern walls and hull plating with dithered band edges (side view).
 - Sprite outlines are now truly half as thick: sprites are stored at 2x and each outline pixel keeps only the half facing the body (planes, enemies, tanks, bullets).
 - Banking: the player aircraft follows the cockpit horizon roll (top view: planform narrows and the lowered wing shades; side view: nose pitches with the tilt).

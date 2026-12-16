@@ -135,7 +135,6 @@ const SEA_BASE = {};
 function seaSkyBase(w, h, horizon) {
   const key = w + 'x' + h; if (SEA_BASE[key]) return SEA_BASE[key];
   const cv = newCanvas(w, h), x = cv.getContext('2d');
-  rampCanvas(w, h, 0, horizon, ['#1838b8', '#0058f8', '#3c78f8', '#3cbcfc', '#b8f8f8', '#eefcff'], x); // sky -> hazy horizon
   rampCanvas(w, h, horizon, h, ['#6aa8fc', '#3468e0', '#1838b8', '#10288c'], x);                      // sea: lit haze -> deep water
   return SEA_BASE[key] = cv;
 }
