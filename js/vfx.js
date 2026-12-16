@@ -139,6 +139,72 @@ function seaSkyBase(w, h, horizon) {
   return SEA_BASE[key] = cv;
 }
 
+// ---- layered mountains (side view, coast): hazy far ridge, craggy teal rock, dappled forest -------------
+// Ridges are prerendered once as 1024px-wide tileable strips; the forest hills the player flies over are
+// prerendered in 256px world chunks.  Three palettes give the atmospheric perspective: blue haze -> teal rock -> green.
+const FOREST = [[16, 48, 28], [28, 76, 34], [46, 108, 40], [74, 140, 48], [114, 176, 64]]; // dark -> sunlit foliage
+function forestRGB(v) { return v < 0.32 ? FOREST[0] : v < 0.5 ? FOREST[1] : v < 0.68 ? FOREST[2] : v < 0.84 ? FOREST[3] : FOREST[4]; }
+function ridgeProfile(w, seed) { // periodic heights 0..1 along x
+  const hs = new Float32Array(w);
+  for (let x = 0; x < w; x++) { const u = x / w; hs[x] = pnoise(u * 8, 0.5, 8, 1, seed) * 0.55 + pnoise(u * 24, 0.5, 24, 1, seed + 1) * 0.3 + pnoise(u * 64, 0.5, 64, 1, seed + 2) * 0.15; }
+  return hs;
+}
+const mixRGB = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+function makeStrip(kind, w, h, seed) {
+  const cv = newCanvas(w, h), x = cv.getContext('2d'), im = x.createImageData(w, h), d = im.data, hs = ridgeProfile(w, seed);
+  for (let i = 0; i < w; i++) {
+    const ht = Math.max(4, Math.min(h, Math.round(h * (0.1 + 1.35 * (hs[i] - 0.22))))), slope = hs[(i + 1) % w] - hs[(i + w - 1) % w];
+    for (let j = 0; j < ht; j++) {
+      const y = h - ht + j, t = j / ht, q = BAYER4[(y & 3) * 4 + (i & 3)] / 16 - 0.5;
+      let c;
+      if (kind === 'far') { // misty blue ridge with faint vertical gullies, lighter toward the horizon
+        c = mixRGB([78, 108, 152], [138, 166, 204], t * 0.9);
+        if (pnoise(i / 3, y / h * 4, w / 3, 4, seed + 9) < 0.36) c = mixRGB(c, [60, 86, 128], 0.35);
+        if (j < 1) c = [150, 176, 210];
+      } else if (kind === 'rock') { // craggy teal rock: tall streaks, lit faces, haze at the foot
+        const n = pnoise(i / 2, y / h * 5, w / 2, 5, seed + 3) + q * 0.18;
+        c = n < 0.38 ? [24, 50, 66] : n < 0.62 ? [42, 82, 96] : [68, 114, 120];
+        if (slope > 0.004) c = mixRGB(c, [120, 168, 150], 0.22);
+        c = mixRGB(c, [100, 140, 172], Math.pow(t, 2) * 0.4);
+        if (j < 2) c = mixRGB(c, [110, 160, 140], 0.5);
+      } else { // forested hills: dappled foliage, sunlit on the crowns
+        const n = pnoise(i / 3, y / 3, w / 3, Math.ceil(h / 3), seed + 5) + (1 - t) * 0.22 + (slope > 0 ? 0.07 : -0.05) + q * 0.16;
+        c = forestRGB(n);
+        c = mixRGB(c, [90, 130, 150], Math.pow(t, 3) * 0.25);
+      }
+      const o = (y * w + i) * 4; d[o] = c[0]; d[o + 1] = c[1]; d[o + 2] = c[2]; d[o + 3] = 255;
+    }
+  }
+  x.putImageData(im, 0, 0); return cv;
+}
+const STRIPS = {};
+const STRIP_DEF = { far: [64, 7001], rock: [46, 7002], forest: [26, 7003] };
+function stripImg(kind) { return STRIPS[kind] || (STRIPS[kind] = makeStrip(kind, 1024, STRIP_DEF[kind][0], STRIP_DEF[kind][1])); }
+// Draw a tileable ridge strip whose foot sits on `horizon`; `off` = scroll distance already scaled by the layer's parallax.
+function drawRidge(c, kind, off, horizon) {
+  const img = stripImg(kind); let x = -(((off % 1024) + 1024) % 1024);
+  for (; x < SW; x += 1024) c.drawImage(img, Math.round(x), horizon - img.height);
+}
+// Foreground forest hills (the terrain the player flies over): 256px world chunks, drawn bottom-aligned.
+const HILL_H = 48, HILL_CACHE = new Map();
+function hillChunk(k, floorH, seed) {
+  const key = seed + ':' + k; let cv = HILL_CACHE.get(key); if (cv) return cv;
+  cv = newCanvas(256, HILL_H); const x = cv.getContext('2d'), im = x.createImageData(256, HILL_H), d = im.data;
+  for (let i = 0; i < 256; i++) {
+    const wx = k * 256 + i, h = floorH(wx); if (h <= 12) continue;
+    const ht = Math.min(HILL_H, h), slope = floorH(wx + 2) - floorH(wx - 2);
+    for (let j = 0; j < ht; j++) {
+      const y = HILL_H - ht + j, t = j / ht, q = BAYER4[(y & 3) * 4 + (i & 3)] / 16 - 0.5;
+      const n = vnoise(wx / 3, y / 3, seed) * 0.85 + vnoise(wx / 1.4, y / 1.4, seed + 3) * 0.15 + (1 - t) * 0.2 + (slope < 0 ? 0.08 : -0.06) + q * 0.16;
+      const c = forestRGB(n), o = (y * 256 + i) * 4; d[o] = c[0]; d[o + 1] = c[1]; d[o + 2] = c[2]; d[o + 3] = 255;
+    }
+  }
+  x.putImageData(im, 0, 0); HILL_CACHE.set(key, cv); return cv;
+}
+function drawHills(c, sc, floorH, seed) {
+  for (let k = Math.floor(sc / 256); k * 256 < sc + SW; k++) c.drawImage(hillChunk(k, floorH, seed), Math.round(k * 256 - sc), SH - HILL_H);
+}
+
 // Side-view terrain column: colour ramp by depth from the surface, with a dithered row at each band edge.
 // edge = y of the surface, len = column height, up = true when the surface is the column's bottom (ceilings).
 function shadeColumn(c, sx, edge, len, ramp, up, step = 6) {

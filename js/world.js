@@ -241,13 +241,11 @@ const BG = {
     const sc = this.scroll;
     if (this.stage === 0) {
       drawSkySea(c, sc, this.t);
+      drawHills(c, sc, wx => this.floorH(wx), this.seed);
       for (let sx = 0; sx < SW; sx += 2) {
         const wx = sc + sx, h = this.floorH(wx);
         if (h <= 12) continue;
         const top = SH - h;
-        c.fillStyle = '#005800'; c.fillRect(sx, top, 2, h);
-        c.fillStyle = '#00a800'; c.fillRect(sx, top + 2, 2, Math.max(0, h - 14));
-        c.fillStyle = '#58d854'; c.fillRect(sx, top, 2, 2);
         c.fillStyle = '#fce4a0'; c.fillRect(sx, SH - 16, 2, 4);
         const b = Math.floor(wx / 40);
         if (Math.floor(wx) % 40 < 2 && hash2(b, 2, this.seed) < 0.5 && h > 22) { // palm tree
@@ -321,10 +319,9 @@ function drawSkySea(c, sc, t) {
     const span = SW + 200, x = Math.round((((i * 190 - sc * 0.05) % span) + span) % span) - 100;
     drawCloud(c, { x, y: 92 + ((i * 23) % 26), k: 2, ph: i * 2.1 }, 8, t);
   }
-  for (let sx = 0; sx < SW; sx += 2) { // distant islands
-    const v = fbm((sc * 0.15 + sx) * 0.02, 7.1, 4242);
-    if (v > 0.55) { const h = Math.round((v - 0.55) * 70); c.fillStyle = '#005800'; c.fillRect(sx, HORIZON - h, 2, h); c.fillStyle = '#00a800'; c.fillRect(sx, HORIZON - h, 2, 1); }
-  }
+  drawRidge(c, 'far', sc * 0.05, HORIZON);    // misty blue ridge
+  drawRidge(c, 'rock', sc * 0.1, HORIZON);    // craggy teal mountains
+  drawRidge(c, 'forest', sc * 0.18, HORIZON); // forested foothills
   c.drawImage(seaSkyBase(SW, SH, HORIZON), 0, 0); // sea only: lit haze -> deep water
   for (let y = HORIZON + 3, row = 0; y < SH; y += 6, row++) { // wave crests, brighter and finer toward the horizon
     const rate = 0.3 + (y - HORIZON) / 100, off = (sc * rate + row * 7) % 24, len = 2 + (row >> 1);
