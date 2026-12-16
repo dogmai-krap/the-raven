@@ -75,7 +75,7 @@ function newCanvas(w, h) {
 
 // Dark silhouette outlines are drawn at half opacity so they read about half as thick
 // (a logical pixel cannot be split, so the weight is reduced instead of the width).
-const OUTLINE_A = 0.5, OUTLINE_COLS = new Set(['#101018', '#1a1c2c']);
+const OUTLINE_A = 1, OUTLINE_COLS = new Set(['#101018', '#1a1c2c']);
 function makeImg(rows, swap) {
   const w = Math.max(...rows.map(r => r.length)), h = rows.length;
   const c = newCanvas(w, h), x = c.getContext('2d');
@@ -145,24 +145,52 @@ function shade16(src, opts = {}) {
       let n = -1;
       for (const [di, dj] of [[0, -1], [-1, 0], [1, 0], [0, 1]]) if (on(i + di, j + dj)) { n = ((j + dj) * w + i + di) * 4; break; }
       if (n < 0) continue;
-      d[k] = 20 + d[n] * 0.22; d[k + 1] = 16 + d[n + 1] * 0.2; d[k + 2] = 24 + d[n + 2] * 0.22; d[k + 3] = Math.round(255 * OUTLINE_A);
+      d[k] = 20 + d[n] * 0.22; d[k + 1] = 16 + d[n + 1] * 0.2; d[k + 2] = 24 + d[n + 2] * 0.22; d[k + 3] = 254; // alpha 254 marks shade16's outline pixels for halfOutline()
     }
   }
   x.putImageData(im, 0, 0);
   return c;
 }
+// Re-draw a sprite at 2x resolution in which every outline pixel keeps only the half that faces the body,
+// i.e. the dark silhouette line is 0.5 logical px thick (outline = alpha 254, or the hand-drawn dark colours).
+function halfOutline(src) {
+  const w = src.width, h = src.height, sd = src.getContext('2d').getImageData(0, 0, w, h).data;
+  const out = newCanvas(w * 2, h * 2), ox = out.getContext('2d'), im = ox.createImageData(w * 2, h * 2), d = im.data;
+  const al = (i, j) => (i < 0 || j < 0 || i >= w || j >= h) ? 0 : sd[(j * w + i) * 4 + 3];
+  const isOut = (i, j) => {
+    const k = (j * w + i) * 4, a = sd[k + 3]; if (a === 254) return true; if (a < 255) return false;
+    const r = sd[k], g = sd[k + 1], b = sd[k + 2]; return (r === 16 && g === 16 && b === 24) || (r === 26 && g === 28 && b === 44);
+  };
+  const body = (i, j) => al(i, j) > 0 && !isOut(i, j), W2 = w * 2;
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+    const k = (j * w + i) * 4; if (sd[k + 3] === 0) continue;
+    const outl = isOut(i, j), L = body(i - 1, j), R = body(i + 1, j), U = body(i, j - 1), D = body(i, j + 1);
+    const none = !(L || R || U || D);
+    for (let sy = 0; sy < 2; sy++) for (let sx = 0; sx < 2; sx++) {
+      let on = true;
+      if (outl) {
+        on = (sx ? R : L) || (sy ? D : U);
+        if (none) on = body(i + (sx ? 1 : -1), j + (sy ? 1 : -1)) || !(body(i - 1, j - 1) || body(i + 1, j - 1) || body(i - 1, j + 1) || body(i + 1, j + 1));
+      }
+      if (!on) continue;
+      const o = ((j * 2 + sy) * W2 + i * 2 + sx) * 4;
+      d[o] = sd[k]; d[o + 1] = sd[k + 1]; d[o + 2] = sd[k + 2]; d[o + 3] = 255;
+    }
+  }
+  ox.putImageData(im, 0, 0); return out;
+}
 function sprite(rows, swap, opts = {}) {
   const src = makeImg(rows, swap);
-  const img = opts.raw ? src : shade16(src, opts);
-  return { img, white: whiteImg(img), dark: tintImg(img, '#000'), w: img.width, h: img.height, src, opts };
+  const base = opts.raw ? src : shade16(src, opts), img = halfOutline(base);
+  return { img, white: whiteImg(img), dark: tintImg(img, '#000'), w: base.width, h: base.height, src, opts };
 }
 
 // draw sprite variant ('img' | 'white' | 'dark') centred at (x, y), pixel-snapped
 function blit(c, s, kind, x, y, flip) {
   if (kind === 'shadow') return;
   const img = s[kind], dx = Math.round(x - s.w / 2), dy = Math.round(y - s.h / 2);
-  if (flip) { c.save(); c.translate(dx + s.w, dy); c.scale(-1, 1); c.drawImage(img, 0, 0); c.restore(); }
-  else c.drawImage(img, dx, dy);
+  if (flip) { c.save(); c.translate(dx + s.w, dy); c.scale(-1, 1); c.drawImage(img, 0, 0, s.w, s.h); c.restore(); }
+  else c.drawImage(img, dx, dy, s.w, s.h);
 }
 // top-left anchored icon (HUD)
 function blitTL(c, s, x, y, scale = 1) { blit(c, s, 'img', x + s.w * scale / 2, y + s.h * scale / 2); }

@@ -161,7 +161,10 @@ const BG = {
         const key = this.tileAt(col, r);
         if (key) {
           c.drawImage(this.tiles[key], col * TS, sy);
-          if (key === 'pod') drawGlow(c, col * TS + 8, sy + 8, 15, '#d040ff', 0.3 + 0.22 * Math.sin(this.t * 0.06 + col * 1.7 + r)); // pulsing bio-glow
+          if (this.stage === 0) { // sea: depth + wave crests, land: hill shading (locked to the ground tile)
+            const rl = reliefImg(key.charCodeAt(0) === 119 || key === 'shallow' ? 'water' : 'land'), ry = (((r * TS) % 512) + 512) % 512;
+            c.drawImage(rl, col * TS, ry, TS, TS, col * TS, sy, TS, TS);
+          }
           if (this.stage === 0 && key.charCodeAt(0) === 119) { // 'w'ater: sparkling sun glints
             const h = hash2(col, r, 77);
             if (h < 0.16 && (((this.t >> 3) + (h * 100 | 0)) % 9) < 3) {
@@ -176,8 +179,7 @@ const BG = {
   // parallax layer drawn above ground units, below aircraft
   drawOver(c) {
     drawRelief(c, this.scroll, this.stage); // soft shadow / highlight blotches on the ground
-    if (this.stage === 0) drawNebula(c, this.scroll, 1.4, 'shade', 0.3); // cloud shadows sliding over the sea
-    else if (this.stage === 1) drawNebula(c, this.scroll, 0.7, 'hive', 0.3, 'lighter'); // glowing spore haze
+    if (this.stage === 1) drawNebula(c, this.scroll, 0.7, 'hive', 0.2); // dark membrane haze
     if (this.stage === 0) {
       for (const cl of this.clouds) {
         for (let i = 0; i < cl.n; i++) {
@@ -192,7 +194,7 @@ const BG = {
         c.stroke();
       }
     } else if (this.stage === 1) {
-      for (const m of this.motes) { const col = (m.p > 3) ? '#f878f8' : '#58d854'; drawGlow(c, m.x, m.y, 5, col, 0.55); c.fillStyle = col; c.fillRect(m.x | 0, m.y | 0, 1, 2); }
+      for (const m of this.motes) { c.fillStyle = (m.p > 3) ? '#7c3c88' : '#3c7c4c'; c.fillRect(m.x | 0, m.y | 0, 1, 2); }
     }
   },
 
@@ -248,7 +250,7 @@ const BG = {
       for (let i = -1; i < SW / 16 + 1; i++) for (let j = 0; j < SH / 16; j++) {
         const h = hash2(Math.floor(px / 16) + i, j, this.seed);
         const x = Math.round(i * 16 - o), y = j * 16;
-        if (h < 0.18) { drawGlow(c, x + 8, y + 8, 13, '#d040ff', 0.3 + 0.2 * Math.sin(this.t * 0.06 + h * 40)); pcircle(c, x + 8, y + 8, 4, '#580058'); c.fillStyle = '#881488'; c.fillRect(x + 6, y + 6, 2, 2); }
+        if (h < 0.18) { pcircle(c, x + 8, y + 8, 4, '#580058'); c.fillStyle = '#881488'; c.fillRect(x + 6, y + 6, 2, 2); }
         else if (h < 0.4) { c.fillStyle = '#580058'; c.fillRect(x, y + (h * 40 | 0) % 16, 16, 1); }
       }
       for (let sx = 0; sx < SW; sx += 2) {
@@ -281,15 +283,14 @@ const BG = {
     }
   },
   drawOverSide(c) {
-    if (this.stage === 0) drawNebula(c, this.scroll, 1.4, 'shade', 0.3);
-    else if (this.stage === 1) drawNebula(c, this.scroll, 0.7, 'hive', 0.3, 'lighter');
+    if (this.stage === 1) drawNebula(c, this.scroll, 0.7, 'hive', 0.2);
     if (this.stage === 0) {
       for (const cl of this.clouds) for (let i = 0; i < cl.n; i++) {
         const ox = cl.x + i * 9 - cl.n * 4, oy = cl.y + ((i * 7) % 5);
         pcircle(c, ox + 2, oy + 4, 6, '#7c98d8'); pcircle(c, ox, oy + 2, 6, '#c4d4f4'); pcircle(c, ox - 1, oy, 5, '#fcfcfc');
       }
     } else if (this.stage === 1) {
-      for (const m of this.motes) { const col = (m.p > 3) ? '#f878f8' : '#58d854'; drawGlow(c, m.x, m.y, 5, col, 0.55); c.fillStyle = col; c.fillRect(m.x | 0, m.y | 0, 2, 1); }
+      for (const m of this.motes) { c.fillStyle = (m.p > 3) ? '#7c3c88' : '#3c7c4c'; c.fillRect(m.x | 0, m.y | 0, 2, 1); }
     }
   }
 };
@@ -298,19 +299,34 @@ const BG = {
 const SKY = [[0, '#1838b8'], [34, '#0058f8'], [74, '#3c78f8'], [108, '#3cbcfc'], [130, '#b8f8f8']];
 const HORIZON = 140;
 function drawSkySea(c, sc, t) {
-  for (let i = 0; i < SKY.length; i++) {
-    const y0 = SKY[i][0], y1 = i + 1 < SKY.length ? SKY[i + 1][0] : HORIZON;
-    c.fillStyle = SKY[i][1]; c.fillRect(0, y0, SW, y1 - y0);
-  }
+  c.drawImage(seaSkyBase(SW, SH, HORIZON), 0, 0); // dithered sky -> hazy horizon, lit haze -> deep sea
+  drawGlow(c, 250, 104, 46, '#ffe8a0', 0.5);
   pcircle(c, 250, 104, 12, '#fce4a0'); pcircle(c, 250, 104, 9, '#fcfcfc');
-  for (let sx = 0; sx < SW; sx += 2) { // distant islands
-    const v = fbm((sc * 0.15 + sx) * 0.02, 7.1, 4242);
-    if (v > 0.55) { const h = Math.round((v - 0.55) * 70); c.fillStyle = '#005800'; c.fillRect(sx, HORIZON - h, 2, h); c.fillStyle = '#00a800'; c.fillRect(sx, HORIZON - h, 2, 1); }
+  for (let sx = 0; sx < SW; sx += 2) { // far islands: pale and blue with atmospheric haze
+    const v = fbm((sc * 0.07 + sx) * 0.03, 3.7, 777);
+    if (v > 0.57) { const h = Math.round((v - 0.57) * 48); shadeColumn(c, sx, HORIZON - h, h, ['#9cc4e8', '#7ca8d8', '#5c88c0'], false, 3); }
   }
-  c.fillStyle = '#1838b8'; c.fillRect(0, HORIZON, SW, SH - HORIZON);
-  c.fillStyle = '#3c78f8';
-  for (let y = HORIZON + 3, row = 0; y < SH; y += 6, row++) {
+  for (let sx = 0; sx < SW; sx += 2) { // near islands
+    const v = fbm((sc * 0.15 + sx) * 0.02, 7.1, 4242);
+    if (v > 0.55) { const h = Math.round((v - 0.55) * 70); shadeColumn(c, sx, HORIZON - h, h, ['#58d854', '#2c9c28', '#00a800', '#006810'], false, 4); }
+  }
+  for (let i = 0; i < 5; i++) { // pale far clouds, drifting slowly (3 tones: shade / body / light)
+    const span = SW + 90, x = Math.round((((i * 83 - sc * 0.16 * (0.7 + (i % 3) * 0.2)) % span) + span) % span) - 45, y = 16 + ((i * 41) % 70), n = 3 + (i % 3);
+    c.globalAlpha = 0.8;
+    for (let j = 0; j < n; j++) { const ox = x + j * 8 - n * 4, oy = y + ((j * 7) % 5); pcircle(c, ox + 2, oy + 3, 6, '#8cb4ec'); pcircle(c, ox, oy + 1, 6, '#d0e0f8'); pcircle(c, ox - 1, oy, 5, '#fcfcfc'); }
+    c.globalAlpha = 1;
+  }
+  for (let y = HORIZON + 3, row = 0; y < SH; y += 6, row++) { // wave crests, brighter and finer toward the horizon
     const rate = 0.3 + (y - HORIZON) / 100, off = (sc * rate + row * 7) % 24, len = 2 + (row >> 1);
+    c.fillStyle = row < 3 ? '#9cccff' : row < 8 ? '#5c98f8' : '#3c78f8';
     for (let x = -off; x < SW; x += 24) c.fillRect(Math.round(x + ((row * 5) % 12)), y, len, 1);
+  }
+  const fl = (t >> 3); // sun glitter path: flickering glints widening toward the viewer
+  for (let y = HORIZON + 2; y < SH; y += 3) {
+    const half = 3 + (y - HORIZON) * 0.3;
+    for (let k = 0; k < 2; k++) {
+      const gx = 250 + (hash2(y, k, fl + (y >> 2)) - 0.5) * 2 * half;
+      c.fillStyle = k ? '#fff4c8' : '#ffffff'; c.fillRect(Math.round(gx), y, 2 + k, 1);
+    }
   }
 }

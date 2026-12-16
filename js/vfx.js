@@ -65,12 +65,12 @@ const NEB = {};
 const NEB_PAL = {
   space: { A: [88, 40, 190], B: [30, 110, 230], R: [210, 60, 90], a: 230 },     // violet / blue / ember
   shade: { A: [6, 22, 70], B: [8, 40, 96], R: [10, 20, 60], a: 255 },           // cloud shadows over the sea
-  hive:  { A: [150, 30, 170], B: [40, 170, 90], R: [210, 40, 120], a: 255 },    // spore haze in the cavern
+  hive:  { A: [64, 8, 74], B: [14, 50, 44], R: [104, 16, 48], a: 255 },          // dark membrane haze in the cavern
   // ground relief maps (drawn locked to the scrolling ground): D = soft shadow blotches, L = soft highlights
   coastD: { A: [4, 24, 70], B: [6, 40, 60], R: [8, 30, 40], a: 255, seed: 11 },
   coastL: { A: [200, 235, 255], B: [255, 240, 200], R: [180, 230, 255], a: 255, seed: 12 },
   hiveD:  { A: [30, 0, 40], B: [50, 0, 30], R: [20, 0, 30], a: 255, seed: 21 },
-  hiveL:  { A: [200, 60, 200], B: [120, 200, 90], R: [230, 80, 140], a: 255, seed: 22 },
+  hiveL:  { A: [170, 80, 100], B: [120, 100, 70], R: [180, 70, 90], a: 255, seed: 22 },
   steelD: { A: [10, 14, 30], B: [16, 20, 40], R: [8, 10, 24], a: 255, seed: 31 },
   steelL: { A: [150, 190, 255], B: [190, 210, 255], R: [170, 200, 240], a: 255, seed: 32 }
 };
@@ -91,10 +91,55 @@ function drawNebula(c, scroll, par, kind = 'space', alpha = 1, comp = 'source-ov
 
 // Ground relief: shadow + highlight blotches locked to the scrolling ground (breaks up the tile repetition).
 function drawRelief(c, scroll, stage) {
+  if (stage === 0) return; // the coast uses tile-locked sea / land relief instead (see REL)
   const k = ['coast', 'hive', 'steel'][stage];
   drawNebula(c, scroll, 1, k + 'D', 0.34);
   drawNebula(c, scroll, 1, k + 'L', 0.16, 'lighter');
 }
+// ---- coast relief: water gets depth + wave-crest contour lines, land gets soft hill shading ------
+// 240x512 tileable canvases sampled per 16px ground tile, so they stay glued to the ground.
+function makeRelief(kind, seed) {
+  const w = 240, h = 512, px = 4, py = 9, cv = newCanvas(w, h), x = cv.getContext('2d'), im = x.createImageData(w, h), d = im.data;
+  const put = (k, r, g, b, al) => { d[k] = r; d[k + 1] = g; d[k + 2] = b; d[k + 3] = al; };
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+    const u = i * px / w, v = j * py / h, q = BAYER4[(j & 3) * 4 + (i & 3)] / 16, k = (j * w + i) * 4;
+    if (kind === 'water') {
+      const n = pfbm(u, v, px, py, seed), dark = Math.max(0, (0.52 - n) * 3.4), lv = Math.floor(dark * 4 + q) / 4;
+      if (lv > 0) put(k, 4, 22, 76, Math.min(255, lv * 105));
+      const m = pnoise(u * 3, v * 14, px * 3, py * 14, seed + 5); // wide, flat cells -> horizontal wave crests
+      if (Math.abs(m - 0.55) < 0.012 && pnoise(u * 1.5, v * 4, px * 1.5, py * 4, seed + 9) > 0.5) put(k, 214, 240, 255, 96); // sparse crests
+    } else {
+      const n = pfbm(u, v, px, py, seed + 3);
+      if (n < 0.46) { const lv = Math.floor((0.46 - n) * 3.2 * 4 + q) / 4; if (lv > 0) put(k, 10, 40, 10, Math.min(255, lv * 95)); }
+      else if (n > 0.56) { const lv = Math.floor((n - 0.56) * 3.2 * 4 + q) / 4; if (lv > 0) put(k, 230, 255, 170, Math.min(255, lv * 80)); }
+    }
+  }
+  x.putImageData(im, 0, 0); return cv;
+}
+const REL = {};
+function reliefImg(kind) { return REL[kind] || (REL[kind] = makeRelief(kind, kind === 'water' ? 41 : 43)); }
+
+// ---- sea & sky backdrop (side view): dithered colour ramps, prerendered once per size --------------
+function rampCanvas(w, h, y0, y1, stops, cvx) {
+  const x = cvx, im = x.getImageData(0, y0, w, y1 - y0), d = im.data, rgb = stops.map(hexRGB);
+  for (let j = 0; j < y1 - y0; j++) {
+    const t = j / (y1 - y0) * (rgb.length - 1), k = Math.min(rgb.length - 2, Math.floor(t)), f = Math.max(0, Math.min(1, (t - k - 0.65) / 0.35));
+    for (let i = 0; i < w; i++) {
+      const col = rgb[k + (f > BAYER4[(j & 3) * 4 + (i & 3)] / 16 ? 1 : 0)], o = (j * w + i) * 4;
+      d[o] = col[0]; d[o + 1] = col[1]; d[o + 2] = col[2]; d[o + 3] = 255;
+    }
+  }
+  x.putImageData(im, 0, y0);
+}
+const SEA_BASE = {};
+function seaSkyBase(w, h, horizon) {
+  const key = w + 'x' + h; if (SEA_BASE[key]) return SEA_BASE[key];
+  const cv = newCanvas(w, h), x = cv.getContext('2d');
+  rampCanvas(w, h, 0, horizon, ['#1838b8', '#0058f8', '#3c78f8', '#3cbcfc', '#b8f8f8', '#eefcff'], x); // sky -> hazy horizon
+  rampCanvas(w, h, horizon, h, ['#6aa8fc', '#3468e0', '#1838b8', '#10288c'], x);                      // sea: lit haze -> deep water
+  return SEA_BASE[key] = cv;
+}
+
 // Side-view terrain column: colour ramp by depth from the surface, with a dithered row at each band edge.
 // edge = y of the surface, len = column height, up = true when the surface is the column's bottom (ceilings).
 function shadeColumn(c, sx, edge, len, ramp, up, step = 6) {

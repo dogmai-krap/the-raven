@@ -177,15 +177,32 @@ function drawCarrierTop(c, off, elevP) {
     const w = 18 + k * 6, o = ((t >> 2) + k) % 3;
     c.fillRect(cx - w / 2, y1 + 2 + k * 5 + o, 4, 2); c.fillRect(cx + w / 2 - 4, y1 + 2 + k * 5 + o, 4, 2);
   }
+  c.globalAlpha = 0.3; c.fillStyle = '#001040'; // hull shadow on the water
+  for (let y = y0; y <= y1; y += 1) { const hw = y < y0 + 40 ? Math.max(3, Math.round(26 * (y - y0) / 40)) : 26; c.fillRect(cx - hw + 7, y + 5, hw * 2, 1); }
+  c.globalAlpha = 1;
   for (let y = y0; y <= y1; y++) {
     const hw = y < y0 + 40 ? Math.max(3, Math.round(26 * (y - y0) / 40)) : 26;
-    c.fillStyle = '#404040'; c.fillRect(cx - hw, y, hw * 2, 1);
-    if (hw > 3) { c.fillStyle = '#7c7c7c'; c.fillRect(cx - hw + 2, y, hw * 2 - 4, 1); }
+    c.fillStyle = '#3c404c'; c.fillRect(cx - hw, y, hw * 2, 1);
+    if (hw > 3) {
+      c.fillStyle = '#6c7084'; c.fillRect(cx - hw + 2, y, hw * 2 - 4, 1);
+      if (hw > 8) { c.fillStyle = '#7c8094'; c.fillRect(cx - hw + 5, y, hw * 2 - 10, 1); }
+      if (hw > 14) { c.fillStyle = '#8c90a4'; c.fillRect(cx - 9, y, 18, 1); }
+      c.fillStyle = '#9498ac'; c.fillRect(cx - hw + 3 + ((y * 7) % (hw * 2 - 6)), y, 1, 1); // worn-deck speckle
+      c.fillStyle = '#505466'; c.fillRect(cx + hw - 3, y, 1, 1);
+    }
+  }
+  for (let y = y0 + 48; y < y1 - 8; y += 24) { // deck-edge lights
+    if (y < -8 || y > H + 8) continue;
+    const on = ((t >> 4) + (y >> 3)) & 1;
+    drawGlow(c, cx - 25, y, 5, '#ffb040', on ? 0.55 : 0.2); drawGlow(c, cx + 25, y, 5, '#ffb040', on ? 0.2 : 0.55);
   }
   c.fillStyle = '#fcfcfc'; for (let y = y0 + 34; y < y1 - 8; y += 12) c.fillRect(cx - 1, y, 2, 6);
   c.fillStyle = '#fcd800'; c.fillRect(cx - 17, y0 + 42, 1, y1 - y0 - 50); c.fillRect(cx + 16, y0 + 42, 1, y1 - y0 - 50);
   c.fillStyle = '#404040'; c.fillRect(cx + 20, y1 - 150, 10, 36); c.fillStyle = '#bcbcbc'; c.fillRect(cx + 21, y1 - 149, 8, 34);
+  c.fillStyle = '#e8ecf8'; c.fillRect(cx + 21, y1 - 149, 8, 1); c.fillRect(cx + 21, y1 - 149, 1, 34); c.fillStyle = '#7c8094'; c.fillRect(cx + 28, y1 - 149, 1, 34); // bevel
+  c.globalAlpha = 0.3; c.fillStyle = '#000820'; c.fillRect(cx + 30, y1 - 146, 4, 36); c.globalAlpha = 1; // tower shadow
   c.fillStyle = '#3cbcfc'; c.fillRect(cx + 22, y1 - 146, 6, 2); c.fillStyle = (t >> 4) & 1 ? '#d82800' : '#fcd800'; c.fillRect(cx + 24, y1 - 132, 2, 2);
+  drawGlow(c, cx + 25, y1 - 131, 8, (t >> 4) & 1 ? '#ff3020' : '#ffd040', 0.6);
   c.fillStyle = '#202020'; for (const w of WIRES) c.fillRect(cx - 20, y1 - w, 40, 1);
   text(c, '07', cx - 5, y0 + 50, '#fcfcfc');
   const ey = y1 - ELEV;
@@ -198,19 +215,24 @@ function drawCarrierSide(c, xs, o = {}) {
   const xb = xs + CARR_LEN, t = G.t;
   for (let y = DECK_Y + 3; y < SH; y++) {
     const k = y - DECK_Y - 3, l = Math.round(xs + 2 + k * 0.4), r = Math.round(xb + 8 - k * 0.9);
-    c.fillStyle = y >= SH - 12 ? '#881400' : (k < 2 ? '#202020' : '#404040'); c.fillRect(l, y, r - l, 1);
+    c.fillStyle = y >= SH - 12 ? (y >= SH - 5 ? '#5c0c10' : '#881400') : (k < 2 ? '#202020' : k < 12 ? '#555a6a' : k < 26 ? '#454a58' : '#363a46'); c.fillRect(l, y, r - l, 1);
+    if (k >= 2 && y < SH - 12 && ((y + (l >> 1)) & 1) === 0 && (k === 12 || k === 26)) { c.fillStyle = k === 12 ? '#454a58' : '#363a46'; c.fillRect(l, y, r - l, 1); } // dithered band edge
   }
   c.fillStyle = '#202020'; for (let x = xs + 14; x < xb - 24; x += 12) c.fillRect(Math.round(x), DECK_Y + 9, 3, 2);
   text(c, '07', Math.round(xs + 60), DECK_Y + 16, '#fcfcfc');
-  c.fillStyle = '#7c7c7c'; c.fillRect(Math.round(xs - 4), DECK_Y, CARR_LEN + 14, 3);
-  c.fillStyle = '#bcbcbc'; c.fillRect(Math.round(xs - 4), DECK_Y, CARR_LEN + 14, 1);
+  c.fillStyle = '#6c7084'; c.fillRect(Math.round(xs - 4), DECK_Y, CARR_LEN + 14, 3);
+  c.fillStyle = '#d0d4e4'; c.fillRect(Math.round(xs - 4), DECK_Y, CARR_LEN + 14, 1);
+  c.globalAlpha = 0.3; c.fillStyle = '#000820'; c.fillRect(Math.round(xs + 4), DECK_Y + 3, CARR_LEN - 6, 2); c.globalAlpha = 1; // shadow under the deck edge
+  for (let x = xs + 20; x < xb - 10; x += 60) drawGlow(c, x, DECK_Y - 1, 4, '#ffb040', ((t >> 4) + (x >> 5)) & 1 ? 0.5 : 0.15); // deck lights
   const ix = Math.round(xs + 120);
-  c.fillStyle = '#404040'; c.fillRect(ix, DECK_Y - 24, 22, 24); c.fillStyle = '#bcbcbc'; c.fillRect(ix + 1, DECK_Y - 23, 20, 22);
+  c.fillStyle = '#404040'; c.fillRect(ix, DECK_Y - 24, 22, 24); c.fillStyle = '#bcc4d4'; c.fillRect(ix + 1, DECK_Y - 23, 20, 22);
+  c.fillStyle = '#eef2fc'; c.fillRect(ix + 1, DECK_Y - 23, 20, 1); c.fillRect(ix + 1, DECK_Y - 23, 1, 22); c.fillStyle = '#8c94a8'; c.fillRect(ix + 20, DECK_Y - 23, 1, 22); c.fillRect(ix + 1, DECK_Y - 3, 20, 1);
   c.fillStyle = '#3cbcfc'; c.fillRect(ix + 3, DECK_Y - 20, 16, 3);
   c.fillStyle = '#202020'; c.fillRect(ix + 3, DECK_Y - 12, 16, 1);
   pline(c, ix + 11, DECK_Y - 24, ix + 11, DECK_Y - 38, '#7c7c7c');
   const ra = Math.abs(Math.cos(t * 0.1) * 6); c.fillStyle = '#fcfcfc'; c.fillRect(Math.round(ix + 11 - ra), DECK_Y - 35, Math.max(1, Math.round(ra * 2)), 1);
   c.fillStyle = (t >> 4) & 1 ? '#d82800' : '#fcd800'; c.fillRect(ix + 10, DECK_Y - 40, 3, 2);
+  drawGlow(c, ix + 11, DECK_Y - 39, 9, (t >> 4) & 1 ? '#ff3020' : '#ffd040', 0.6);
   for (const w of WIRES) { // arresting-wire sheaves
     const x = Math.round(xs + w); c.fillStyle = '#202020'; c.fillRect(x - 1, DECK_Y - 2, 3, 2);
     c.fillStyle = o.wireCol ? o.wireCol(w) : '#fcd800'; c.fillRect(x, DECK_Y - 1, 1, 1);
@@ -699,7 +721,11 @@ function drawTanker(c, x, y) {
     R(ex, ey, 13, 5, '#5c6470'); R(ex, ey, 13, 1, '#8c94a0'); R(ex + 13, ey + 1, 2, 3, '#303840');
     c.globalAlpha = (G.t & 1) ? 0.55 : 0.3; R(ex + 15, ey - 6, 1, 17, '#e8e8e8'); c.globalAlpha = 1;
   }
-  if (((G.t >> 4) & 1) === 0) R(-63, -29, 2, 2, '#d82800'); // beacon
+  if (((G.t >> 4) & 1) === 0) { R(-63, -29, 2, 2, '#d82800'); drawGlow(c, -62, -28, 8, '#ff3020', 0.8); } // beacon
+  for (const [ex, ey] of [[-6, -1], [16, -4]]) for (let i = 1; i <= 26; i++) { // engine contrails
+    c.globalAlpha = 0.34 * (1 - i / 26); c.fillStyle = '#fff'; c.fillRect(ex - 1 - i * 2, ey + 2 + Math.round(Math.sin(i * 0.5 + G.t * 0.1) * 0.8), 2, 1);
+  }
+  c.globalAlpha = 1;
   c.restore();
 }
 function drawRefuel(c) {
@@ -724,7 +750,7 @@ function drawRefuel(c) {
     const X = Math.round(dx), Y = Math.round(dy);
     for (let i = 0; i < 7; i++) { const h = 9 - i; c.fillStyle = i === 0 ? '#fcfcfc' : (i & 1 ? '#fc7c20' : '#d85010'); c.fillRect(X - 3 + i, Y - (h >> 1), 1, h); }
     c.fillStyle = '#303840'; c.fillRect(X - 4, Y - 1, 3, 2);
-    if (L.st === 'plug' && blink(8)) { c.fillStyle = '#58d854'; c.fillRect(X - 5, Y - 1, 1, 2); }
+    if (L.st === 'plug' && blink(8)) { c.fillStyle = '#58d854'; c.fillRect(X - 5, Y - 1, 1, 2); drawGlow(c, X - 4, Y, 9, '#58d854', 0.7); }
   }
   c.fillStyle = '#fcfcfc';
   for (let k = 0; k < 12; k++) { const x = ((k * 31 - camX * 1.2) % SW + SW) % SW; c.fillRect(x | 0, SH - 6 + (k % 3) * 2, 6, 1); }
@@ -879,6 +905,7 @@ function sprImg(c, s, kind) { blit(c, s, kind, 0, 0); }
 
 // 3-tone afterburner: orange outer, yellow body, white core. horiz=true points it left.
 function drawFlame(c, x, y, len, horiz) {
+  drawGlow(c, horiz ? x - len / 2 - 2 : x + 1, horiz ? y + 1 : y + len / 2 + 1, 6 + len * 0.6, '#ff8a30', 0.45);
   const r = (a, b, w, h) => horiz ? c.fillRect(x - b - h, y + a, h, w) : c.fillRect(x + a, y + b, w, h);
   c.fillStyle = '#d82800'; r(-1, 0, 4, len + 2);
   c.fillStyle = '#fc9838'; r(-1, 0, 4, len);
@@ -915,7 +942,7 @@ function drawPlayer(c) {
   const lk = playerLook(); if (lk.hide) return;
   upright(c, P.x, P.y, () => {
     if (SIDE) {
-      c.save(); c.rotate(lk.pitch);
+      c.save(); c.rotate(lk.pitch + (G.phase === 'launch' ? 0 : -CK.roll * 1.1)); // side view: lateral movement = climb/dive, nose follows the cockpit horizon tilt
       if (lk.turn) { const cs = Math.cos(lk.turn); c.scale(Math.abs(cs) < 0.12 ? 0.12 * (cs < 0 ? -1 : 1) : cs, 1); } // banking away: the profile squashes through edge-on and comes out facing back
       drawPlayerSide(c, lk); c.restore();
     }
@@ -934,8 +961,13 @@ function drawPlayer(c) {
       c.save(); c.rotate(lk.turn || 0); c.scale(lk.s, lk.s);
       const fl = (G.t >> 1) & 1;
       drawFlame(c, -2, 10, 4 + fl * 2 + ((G.t >> 2) & 1)); drawFlame(c, 0, 10, 4 + fl * 2 + ((G.t >> 3) & 1)); 
-      if (P.bank && G.phase !== 'launch') c.scale(0.8, 1);
+      const rr = G.phase === 'launch' ? 0 : -CK.roll; // aircraft roll (+ = right wing down): exactly what the cockpit horizon shows
+      if (rr) c.scale(Math.cos(Math.min(1.2, Math.abs(rr) * 2.6)), 1); // banking: the planform narrows
       drawSpr(c, SPR.player, 0, 0);
+      if (Math.abs(rr) > 0.02) { // the lowered wing falls into shade
+        c.save(); c.beginPath(); c.rect(rr > 0 ? 0 : -24, -24, 24, 48); c.clip();
+        c.globalAlpha = Math.min(0.4, Math.abs(rr) * 1.6); sprImg(c, SPR.player, 'dark'); c.restore();
+      }
       drawGearTop(c, lk.gear || 0);
       if (lk.dim > 0) { c.globalAlpha = lk.dim; sprImg(c, SPR.player, 'dark'); c.globalAlpha = 1; }
       c.restore();
@@ -993,6 +1025,7 @@ function drawHUD(c) {
 function launchAtSea() { return G.phase === 'launch' && G.stage !== 0; }
 function drawSeaTop(c, sc) {
   c.fillStyle = '#1838b8'; c.fillRect(0, 0, SW, SH);
+  const rl = reliefImg('water'); for (let y = (sc % 512) - 512; y < SH; y += 512) c.drawImage(rl, 0, Math.round(y)); // depth + crests, scrolling with the sea
   c.fillStyle = '#3c78f8';
   for (let y = -8, row = 0; y < SH + 8; y += 8, row++) {
     const yy = Math.round(y + (sc % 8)), o = (row * 11) % 24;
@@ -1077,6 +1110,11 @@ function drawLanding(c) {
     const wireCol = w => (L.st === 'snap' && w === L.wire) ? '#d82800' : ((L.st === 'trap' || L.st === 'done') && w === L.wire ? '#58d854' : '#fcd800');
     drawCarrierSide(c, xs, { wireCol });
     const hx = Math.round(LAND.planeX - 12), wx = xs + L.wire;
+    if ((L.st === 'trap' || L.st === 'snap') && L.t < 34) { // sparks where the hook bites the wire
+      const sx0 = L.st === 'snap' ? wx : hx, k = 1 - L.t / 34;
+      drawGlow(c, sx0, DECK_Y - 2, 6 + 14 * k, '#ffd070', 0.85 * k);
+      c.fillStyle = '#fff0a0'; for (let i = 0; i < 7; i++) { const a = i * 0.9 + 0.3, r = L.t * (0.5 + (i % 3) * 0.35); c.fillRect(Math.round(sx0 - Math.abs(Math.cos(a)) * r * 1.4), Math.round(DECK_Y - 2 - Math.sin(a) * r * 0.9 + L.t * L.t * 0.012), 1, 1); }
+    }
     if (L.st === 'trap' || L.st === 'done') { // stretched cable from both sheaves to the hook
       pline(c, wx, DECK_Y - 1, hx, DECK_Y - 2, '#fcd800');
       pline(c, wx + 1, DECK_Y - 1, hx, DECK_Y - 2, '#ac7c00');

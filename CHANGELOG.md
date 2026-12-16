@@ -6,9 +6,12 @@ Copyright (c) 2026 ph.d.park@gmail.com. All rights reserved.
 ### Changed
 - Richer 16-bit look: warm-highlight / cool-shadow sprite shading with a dithered gradient, additive glow on bullets and sparks, multi-blob explosions with shockwave, embers and smoke.
 - Space stage: dithered two-colour nebula (parallax), three twinkling star layers, shaded gas-giant planet. Sea stage: shaded clouds and sparkling sun glints on the water. New `js/vfx.js`.
-- All stages: drifting cloud shadows over the sea, glowing spore haze / pulsing pod light / glowing motes in the hive, in both views.
+- Hive: dark membrane haze; motes are dim and no longer glow (they were mistaken for enemy shots). Removed the neon pod glow.
+- Coast: removed the dark cloud-shadow layer; terrain-specific effects instead (top: sea depth + sparse wave crests, hill shading on land; side: dithered sky to hazy horizon, sun glow and glitter path, pale far islands, depth-ramped sea).
 - Ground relief on every stage: dithered shadow/highlight maps locked to the scrolling ground (top view), depth-shaded hills, cavern walls and hull plating with dithered band edges (side view).
-- Sprite outlines (planes, tanks, saucers) drawn at half opacity so they read about half as thick.
+- Sprite outlines are now truly half as thick: sprites are stored at 2x and each outline pixel keeps only the half facing the body (planes, enemies, tanks, bullets).
+- Banking: the player aircraft follows the cockpit horizon roll (top view: planform narrows and the lowered wing shades; side view: nose pitches with the tilt).
+- Take-off, landing and refuelling scenes: dithered sea/sky with sun glitter and far clouds, shaded carrier (deck, hull, island, glowing lights and beacon), hull shadow, arrestor-wire sparks, afterburner glow, tanker contrails and connection glow.
 - Carrier: arrest-wire stopping distance 4x the original (trap phase lasts 140 frames); take-off acceleration tuned so lift-off speed is reached at ~77% of the deck.
 
 ## 2026-12-16 (b)
