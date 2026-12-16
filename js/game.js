@@ -340,6 +340,10 @@ function playerHit(dmg = 20) {
   G.bombs = Math.max(G.bombs, START_BOMBS);
 }
 
+// Side view: the nose pitches with the cockpit horizon tilt (see drawPlayer), so shots leave along the nose.
+// aimAng() = nose angle in sim terms (0 = straight ahead, + = toward +x); noseVec turns a (lateral, forward) offset into a sim offset.
+function aimAng() { return SIDE && G.phase !== 'launch' ? -CK.roll * 1.1 : 0; }
+function noseVec(a, u, v) { return [u * Math.cos(a) + v * Math.sin(a), u * Math.sin(a) - v * Math.cos(a)]; }
 function fireWeapons(held) {
   if (P.fireCd > 0) P.fireCd--;
   if (P.mCd > 0) P.mCd--;
@@ -347,21 +351,27 @@ function fireWeapons(held) {
   if (P.fireCd <= 0) {
     if (P.weapon === 'V') {
       P.fireCd = 6 + Math.round(P.zones.gun * 4);
+      const aim = aimAng();
       for (const [ox, a] of VULCAN[P.power]) {
-        const r = a * Math.PI / 180;
-        G.pb.push({ kind: 'v', x: P.x + ox, y: P.y - 12, vx: Math.sin(r) * 7, vy: -Math.cos(r) * 7, dmg: 1 });
+        const r = a * Math.PI / 180, [px, py] = noseVec(aim, ox, 12), [vx, vy] = noseVec(aim, Math.sin(r) * 7, Math.cos(r) * 7);
+        G.pb.push({ kind: 'v', x: P.x + px, y: P.y + py, vx, vy, dmg: 1 });
       }
       AU.sfx('shot');
     } else {
       P.fireCd = 4 + Math.round(P.zones.gun * 4);
-      G.pb.push({ kind: 'l', x: P.x, y: P.y - 16, vx: 0, vy: -10, dmg: 0.9 + P.power * 0.45, w: [0, 3, 5, 7, 9, 12][P.power] });
+      const aim = aimAng(), [px, py] = noseVec(aim, 0, 16), [vx, vy] = noseVec(aim, 0, 10);
+      G.pb.push({ kind: 'l', x: P.x + px, y: P.y + py, vx, vy, dmg: 0.9 + P.power * 0.45, w: [0, 3, 5, 7, 9, 12][P.power] });
       AU.sfx('laser');
     }
   }
   if (P.missile > 0 && P.mCd <= 0) {
     P.mCd = 36 - P.missile * 6;
     const n = P.missile >= 3 ? 2 : 1;
-    for (let k = 0; k < n; k++) for (const s of [-1, 1]) G.pb.push({ kind: 'm', x: P.x + s * (10 + k * 5), y: P.y + 2 + k * 4, vx: s * 1.5, vy: -1, dmg: 2.5, t: 0 });
+    const aim = aimAng();
+    for (let k = 0; k < n; k++) for (const s of [-1, 1]) {
+      const [px, py] = noseVec(aim, s * (10 + k * 5), -2 - k * 4), [vx, vy] = noseVec(aim, s * 1.5, 1);
+      G.pb.push({ kind: 'm', x: P.x + px, y: P.y + py, vx, vy, dmg: 2.5, t: 0 });
+    }
     AU.sfx('missile');
   }
 }
@@ -977,14 +987,16 @@ function drawPlayer(c) {
 }
 function drawPB(c) {
   for (const b of G.pb) {
-    const x = Math.round(b.x), y = Math.round(b.y);
-    drawGlow(c, x, y, b.kind === 'l' ? 11 : 7, b.kind === 'l' ? '#3c9cff' : b.kind === 'm' ? '#ff8a30' : '#ffd040', b.kind === 'l' ? 0.6 : 0.5);
+    const x0 = Math.round(b.x), y0 = Math.round(b.y), ang = Math.atan2(b.vx, -b.vy); // shots are drawn along their own heading
+    drawGlow(c, x0, y0, b.kind === 'l' ? 11 : 7, b.kind === 'l' ? '#3c9cff' : b.kind === 'm' ? '#ff8a30' : '#ffd040', b.kind === 'l' ? 0.6 : 0.5);
+    c.save(); c.translate(x0, y0); if (Math.abs(ang) > 0.01) c.rotate(ang); const x = 0, y = 0;
     if (b.kind === 'v') { c.fillStyle = '#fcd800'; c.fillRect(x - 1, y - 3, 2, 6); c.fillStyle = '#fcfcfc'; c.fillRect(x - 1, y - 3, 2, 2); }
     else if (b.kind === 'l') {
       c.fillStyle = '#0058f8'; c.fillRect(x - (b.w >> 1) - 1, y - 7, b.w + 2, 14);
       c.fillStyle = '#3cbcfc'; c.fillRect(x - (b.w >> 1), y - 7, b.w, 14);
       c.fillStyle = '#fcfcfc'; c.fillRect(x - Math.max(1, b.w >> 2), y - 7, Math.max(1, b.w >> 1), 14);
     } else { c.fillStyle = '#fcfcfc'; c.fillRect(x - 1, y - 2, 2, 5); c.fillStyle = (G.t & 1) ? '#fc9838' : '#d82800'; c.fillRect(x - 1, y + 3, 2, 2); }
+    c.restore();
   }
 }
 function drawEB(c) {
