@@ -3,7 +3,10 @@
 Copyright (c) 2026 ph.d.park@gmail.com. All rights reserved.
 
 ## Unreleased
+### Added
+- Carrier landing: U-turn. Hold the slow key (LEFT while flying east, RIGHT while flying west) below stall speed for ~0.5 s and the plane banks through a half circle (profile squashes edge-on, nose pitches up, wingtip vapour) and flies back the other way. The plane drifts to the trailing side of the screen, controls mirror, and the cockpit view shows the carrier from the bow end.
 ### Changed
+- Carrier landing: a wave-off (flying past the stern) and a bolter no longer cost a try; you keep flying and turn around for another pass. Crashes still use up one of the 3 tries. Landing from the bow side is a crash (`WRONG WAY!`).
 - Title screen BGM: the first 4 bars of Holst's "Mars, the Bringer of War" (public domain) as a 5/4 G ostinato. Brass theme not added yet; rhythm/pitches are approximate.
 - Side view: the copper rainbow bars behind the title (and shop) now span the full screen width instead of stopping at 320 px (`drawCopper` uses `SW`).
 - Title BGM: 4-bar crescendo (per-bar `dyn`) with stacking sustained low tones (`pad`: G, +C, +Db) so it builds instead of repeating flat.

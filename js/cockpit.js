@@ -121,8 +121,9 @@ function drawContact(c, type, sx, sy, pw, ph) {
 // Perspective: a point D ahead and e below the eye lands at (cx + u*Fx/D, hy + e*Fy/D).
 function drawCarrierAhead(c, cx, hy, S) {
   const L = G.land, Fx = 90 * S, Fy = 70 * S, DW = 40;
-  const eye = Math.max(2, DECK_Y - L.py + 1), near = L.cx - L.px, far = near + CARR_LEN;
-  if (far < 5) return; // flown past the bow
+  // dir > 0: coming in over the stern; dir < 0 (after a U-turn): seen from the bow end, the whole picture mirrored
+  const dir = L.dir || 1, eye = Math.max(2, DECK_Y - L.py + 1), near = dir > 0 ? L.cx - L.px : L.px - (L.cx + CARR_LEN), far = near + CARR_LEN;
+  if (far < 5) return; // flown past the far end
   const nD = Math.max(near, 5);
   const Y = (e, D) => Math.round(hy + e * Fy / D), X = (u, D) => Math.round(cx + u * Fx / D);
   if (near > 5) { // stern face + waterline
@@ -137,10 +138,10 @@ function drawCarrierAhead(c, cx, hy, S) {
   c.fillStyle = '#fcfcfc'; // centre-line dashes
   for (let j = 0; j < 12; j++) { const D = near + j * 30 + 8; if (D < 6) continue; const y2 = Y(eye, D + 12), y1 = Y(eye, D); c.fillRect(Math.round(cx - Math.max(0.5, 0.6 * Fx / D)), y2, Math.max(1, Math.round(1.2 * Fx / D)), Math.max(1, y1 - y2)); }
   c.fillStyle = '#fcd800'; // arresting wires
-  for (const w of WIRES) { const D = near + w; if (D > 5) c.fillRect(X(-DW, D), Y(eye, D), Math.max(1, X(DW, D) - X(-DW, D)), 1); }
-  const Dm = near + 230; // island superstructure on the port (left) side: clear of the plane's line of sight in the side view
+  for (const w of WIRES) { const D = near + (dir > 0 ? w : CARR_LEN - w); if (D > 5) c.fillRect(X(-DW, D), Y(eye, D), Math.max(1, X(DW, D) - X(-DW, D)), 1); }
+  const Dm = near + (dir > 0 ? 230 : CARR_LEN - 230), mi = dir > 0 ? 1 : -1; // island superstructure on the port (left) side: clear of the plane's line of sight in the side view
   if (Dm > 6) {
-    const x0 = X(-54, Dm), x1 = X(-26, Dm), yT = Y(eye - 36, Dm), yB = Y(eye, Dm);
+    const x0 = Math.min(X(-54 * mi, Dm), X(-26 * mi, Dm)), x1 = Math.max(X(-54 * mi, Dm), X(-26 * mi, Dm)), yT = Y(eye - 36, Dm), yB = Y(eye, Dm);
     c.fillStyle = '#8c94a0'; c.fillRect(x0, yT, Math.max(1, x1 - x0), Math.max(1, yB - yT));
     c.fillStyle = '#5c646c'; c.fillRect(x0, Y(eye - 12, Dm), Math.max(1, x1 - x0), Math.max(1, yB - Y(eye - 12, Dm)));
     c.fillStyle = '#3cbcfc'; c.fillRect(x0, yT + 1, Math.max(1, x1 - x0), 1);
@@ -148,8 +149,8 @@ function drawCarrierAhead(c, cx, hy, S) {
   }
   for (let j = 0; j < 10; j++) { // edge lights: green port / red starboard, chasing
     const D = near + j * 35 + 6; if (D < 6) continue; const on = ((G.t >> 3) + j) % 4 === 0, y = Y(eye, D);
-    c.fillStyle = on ? '#fcfcfc' : '#58d854'; c.fillRect(X(-DW - 2, D), y, 1, 1);
-    c.fillStyle = on ? '#fcfcfc' : '#d82800'; c.fillRect(X(DW + 2, D), y, 1, 1);
+    c.fillStyle = on ? '#fcfcfc' : (dir > 0 ? '#58d854' : '#d82800'); c.fillRect(X(-DW - 2, D), y, 1, 1);
+    c.fillStyle = on ? '#fcfcfc' : (dir > 0 ? '#d82800' : '#58d854'); c.fillRect(X(DW + 2, D), y, 1, 1);
   }
 }
 
