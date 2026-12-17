@@ -203,11 +203,11 @@ function drawCarrierTop(c, off, elevP) {
   }
   c.fillStyle = '#fcfcfc'; for (let y = y0 + 34; y < y1 - 8; y += 12) c.fillRect(cx - 1, y, 2, 6);
   c.fillStyle = '#fcd800'; c.fillRect(cx - 17, y0 + 42, 1, y1 - y0 - 50); c.fillRect(cx + 16, y0 + 42, 1, y1 - y0 - 50);
-  c.fillStyle = '#404040'; c.fillRect(cx + 20, y1 - 150, 10, 36); c.fillStyle = '#bcbcbc'; c.fillRect(cx + 21, y1 - 149, 8, 34);
-  c.fillStyle = '#e8ecf8'; c.fillRect(cx + 21, y1 - 149, 8, 1); c.fillRect(cx + 21, y1 - 149, 1, 34); c.fillStyle = '#7c8094'; c.fillRect(cx + 28, y1 - 149, 1, 34); // bevel
-  c.globalAlpha = 0.3; c.fillStyle = '#000820'; c.fillRect(cx + 30, y1 - 146, 4, 36); c.globalAlpha = 1; // tower shadow
-  c.fillStyle = '#3cbcfc'; c.fillRect(cx + 22, y1 - 146, 6, 2); c.fillStyle = (t >> 4) & 1 ? '#d82800' : '#fcd800'; c.fillRect(cx + 24, y1 - 132, 2, 2);
-  drawGlow(c, cx + 25, y1 - 131, 8, (t >> 4) & 1 ? '#ff3020' : '#ffd040', 0.6);
+  c.fillStyle = '#404040'; c.fillRect(cx - 30, y1 - 150, 10, 36); c.fillStyle = '#bcbcbc'; c.fillRect(cx - 29, y1 - 149, 8, 34);
+  c.fillStyle = '#e8ecf8'; c.fillRect(cx - 29, y1 - 149, 8, 1); c.fillRect(cx - 29, y1 - 149, 1, 34); c.fillStyle = '#7c8094'; c.fillRect(cx - 22, y1 - 149, 1, 34); // bevel
+  c.globalAlpha = 0.3; c.fillStyle = '#000820'; c.fillRect(cx - 20, y1 - 146, 4, 36); c.globalAlpha = 1; // tower shadow
+  c.fillStyle = '#3cbcfc'; c.fillRect(cx - 28, y1 - 146, 6, 2); c.fillStyle = (t >> 4) & 1 ? '#d82800' : '#fcd800'; c.fillRect(cx - 26, y1 - 132, 2, 2);
+  drawGlow(c, cx - 25, y1 - 131, 8, (t >> 4) & 1 ? '#ff3020' : '#ffd040', 0.6);
   c.fillStyle = '#202020'; for (const w of WIRES) c.fillRect(cx - 20, y1 - w, 40, 1);
   text(c, '07', cx - 5, y0 + 50, '#fcfcfc');
   const ey = y1 - ELEV;

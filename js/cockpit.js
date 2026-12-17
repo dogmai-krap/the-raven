@@ -138,9 +138,9 @@ function drawCarrierAhead(c, cx, hy, S) {
   for (let j = 0; j < 12; j++) { const D = near + j * 30 + 8; if (D < 6) continue; const y2 = Y(eye, D + 12), y1 = Y(eye, D); c.fillRect(Math.round(cx - Math.max(0.5, 0.6 * Fx / D)), y2, Math.max(1, Math.round(1.2 * Fx / D)), Math.max(1, y1 - y2)); }
   c.fillStyle = '#fcd800'; // arresting wires
   for (const w of WIRES) { const D = near + w; if (D > 5) c.fillRect(X(-DW, D), Y(eye, D), Math.max(1, X(DW, D) - X(-DW, D)), 1); }
-  const Dm = near + 230; // island superstructure on the starboard side
+  const Dm = near + 230; // island superstructure on the port (left) side: clear of the plane's line of sight in the side view
   if (Dm > 6) {
-    const x0 = X(26, Dm), x1 = X(54, Dm), yT = Y(eye - 36, Dm), yB = Y(eye, Dm);
+    const x0 = X(-54, Dm), x1 = X(-26, Dm), yT = Y(eye - 36, Dm), yB = Y(eye, Dm);
     c.fillStyle = '#8c94a0'; c.fillRect(x0, yT, Math.max(1, x1 - x0), Math.max(1, yB - yT));
     c.fillStyle = '#5c646c'; c.fillRect(x0, Y(eye - 12, Dm), Math.max(1, x1 - x0), Math.max(1, yB - Y(eye - 12, Dm)));
     c.fillStyle = '#3cbcfc'; c.fillRect(x0, yT + 1, Math.max(1, x1 - x0), 1);

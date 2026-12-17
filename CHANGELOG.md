@@ -3,6 +3,8 @@
 Copyright (c) 2026 ph.d.park@gmail.com. All rights reserved.
 
 ## 2026-12-17
+### Changed
+- Carrier island moved to the port (left) side in the top view and the landing cockpit view, so the side view (seen from starboard) never has it in front of the plane.
 ### Fixed
 - Top view cockpit/gyro pitch was inverted: moving up the screen now pitches the nose up (horizon drops), matching the side view and landing.
 - Landing/refuel scenes in portrait (TOP) view: the extra band above the scene now matches the stage backdrop (sea sky, bio-hive, or space) instead of always being blue sky.
