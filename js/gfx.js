@@ -287,7 +287,7 @@ function drawCopper(c, t, y0, span, n = 4) {
     const cy = Math.round(y0 + span / 2 + Math.sin(t * 0.03 + k * 0.9) * span / 2);
     const ramp = COPPER[k % COPPER.length];
     for (let i = -6; i <= 6; i++) {
-      c.fillStyle = ramp[6 - Math.abs(i)]; c.fillRect(0, cy + i, W, 1);
+      c.fillStyle = ramp[6 - Math.abs(i)]; c.fillRect(0, cy + i, SW, 1);
     }
   }
 }

@@ -5,6 +5,7 @@ Copyright (c) 2026 ph.d.park@gmail.com. All rights reserved.
 ## Unreleased
 ### Changed
 - Title screen BGM: the first 4 bars of Holst's "Mars, the Bringer of War" (public domain) as a 5/4 G ostinato. Brass theme not added yet; rhythm/pitches are approximate.
+- Side view: the copper rainbow bars behind the title (and shop) now span the full screen width instead of stopping at 320 px (`drawCopper` uses `SW`).
 - Title BGM: 4-bar crescendo (per-bar `dyn`) with stacking sustained low tones (`pad`: G, +C, +Db) so it builds instead of repeating flat.
 - Web: BGM now unlocks on the first input of any kind (any key, mouse, pointer, touch). Before, only mapped keys such as V started the sound.
 - Audio engine: songs may set `spb` (steps per bar) and `sub` (steps per beat); defaults stay 16 / 4.
