@@ -75,6 +75,8 @@ const SONGS = {
   // 5/4 col-legno ostinato on G, quiet; 6 steps per beat (spb 30) so the triplet fits.
   title: {
     bpm: 126, sub: 6, spb: 30, arp: null, bass: 'mars', drum: null,
+    dyn: [0.5, 0.68, 0.85, 1],            // per-bar loudness: crescendo across the 4 bars
+    pad: [[], [43], [43, 48], [43, 48, 49]], // per-bar sustained low tones (MIDI), stacking up; bar 4 adds the Db clash
     chords: chs('m43 m43 m43 m43'),
     lead: bars('G3 . G3 . G3 . G3 . . . . . G3 . . . . . G3 . . G3 . . G3 . . . . .',
       'G3 . G3 . G3 . G3 . . . . . G3 . . . . . G3 . . G3 . . G3 . . . . .',
@@ -352,11 +354,11 @@ const AU = {
     }
   },
   // distorted guitar lead: scooped pick attack, sustain, delayed vibrato
-  guitarLead(f, dur, t) {
+  guitarLead(f, dur, t, dv = 1) {
     const c = this.ctx, d = Math.max(dur, 0.12), g = c.createGain();
-    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.55, t + 0.004);
-    g.gain.exponentialRampToValueAtTime(0.38, t + 0.12);
-    g.gain.setValueAtTime(0.38, t + Math.max(0.12, d - 0.05)); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.55 * dv, t + 0.004);
+    g.gain.exponentialRampToValueAtTime(0.38 * dv, t + 0.12);
+    g.gain.setValueAtTime(0.38 * dv, t + Math.max(0.12, d - 0.05)); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
     g.connect(this.ampL);
     const oscs = [['sawtooth', f, 1], ['square', f * 1.004, 0.35]].map(([type, fr, v]) => {
       const o = c.createOscillator(), vg = c.createGain();
@@ -369,6 +371,16 @@ const AU = {
       l.connect(lg); oscs.forEach(o => lg.connect(o.frequency)); l.start(t); l.stop(t + d + 0.02);
     }
     this.noise(0.02, 0.05, 3200, this.mus, t, 'bandpass'); // pick noise
+  },
+  // sustained low brass-like tone: slow swell over the whole bar, low-passed
+  padNote(f, dur, t, dv = 1) {
+    const c = this.ctx, g = c.createGain(), lp = c.createBiquadFilter();
+    lp.type = 'lowpass'; lp.frequency.setValueAtTime(500, t); lp.frequency.linearRampToValueAtTime(1400, t + dur);
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.09 * dv, t + dur * 0.8); g.gain.linearRampToValueAtTime(0.0001, t + dur);
+    lp.connect(g); g.connect(this.mus);
+    for (const [type, fr] of [['sawtooth', f], ['sawtooth', f * 1.006], ['square', f / 2]]) {
+      const o = c.createOscillator(); o.type = type; o.frequency.value = fr; o.connect(lp); o.start(t); o.stop(t + dur + 0.02);
+    }
   },
   // power chord (root + fifth + octave); ring=false is a palm-muted chug
   powerChord(r, dur, t, ring) {
@@ -386,10 +398,11 @@ const AU = {
     const SB = s.spb || 16, i = st % SB, bar = Math.floor(st / SB), tok = s.lead[st], L = s.lead.length;
     const ch = s.chords[bar % s.chords.length], tones = CHT[ch[1]];
     let r = ch[0]; while (r < 38) r += 12; while (r > 49) r -= 12;
-    const base = 60 + (ch[0] % 12);
+    const base = 60 + (ch[0] % 12), dv = s.dyn ? s.dyn[bar % s.dyn.length] : 1;
+    if (i === 0 && s.pad) for (const m of s.pad[bar % s.pad.length]) this.padNote(mfreq(m), sd * SB * 0.98, t, dv);
     if (tok !== '-' && tok !== '.') {
       let n = 1; while (n < SB && s.lead[(st + n) % L] === '-') n++;
-      if (s.wave) this.leadNote(nfreq(tok), n * sd * 0.94, t, s.wave); else this.guitarLead(nfreq(tok), n * sd * 0.94, t);
+      if (s.wave) this.leadNote(nfreq(tok), n * sd * 0.94, t, s.wave); else this.guitarLead(nfreq(tok), n * sd * 0.94, t, dv);
     }
     // harmony voice
     if (s.arp === 'arp') {
@@ -406,8 +419,8 @@ const AU = {
     const bp = BASS[s.bass || 'drive'], bv = bp[i];
     if (bv) {
       const off = bv === 2 ? 12 : bv === 3 ? 7 : 0, bd = sd * (bp[(i + 1) % bp.length] ? 0.9 : 1.8), bf = mfreq(r + off);
-      this.tone(bf, bd, 'triangle', 0.22, 0, this.mus, t);
-      this.tone(bf, bd, 'sawtooth', 0.055, 0, this.mus, t);
+      this.tone(bf, bd, 'triangle', 0.22 * dv, 0, this.mus, t);
+      this.tone(bf, bd, 'sawtooth', 0.055 * dv, 0, this.mus, t);
     }
     // drums with a fill every 4th bar and a crash on the downbeat
     const dr = s.drum && DRUM[s.drum];
