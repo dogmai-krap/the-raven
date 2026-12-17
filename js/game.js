@@ -52,6 +52,10 @@ const bombBtn = () => ({ x: SW - 30, y: SH - 50, r: 18 });
 const VIEW_BTN = { w: 62, h: 14 };
 
 function setupInput() {
+  // Browsers block audio until a user gesture: unlock on the first input of ANY kind (mapped key or not,
+  // mouse, pointer, touch), and try once up front in case autoplay is already allowed.
+  ['keydown', 'pointerdown', 'mousedown', 'touchend', 'click'].forEach(ev => addEventListener(ev, () => AU.init(), true));
+  AU.init();
   addEventListener('keydown', e => {
     const code = keyCode(e); if (!code) return;
     if (!keys[code]) pressed[code] = true;
