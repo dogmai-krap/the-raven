@@ -23,7 +23,7 @@ const VULCAN = [null,
   [[0, 0], [-3, 0], [3, 0], [-6, -8], [6, 8], [-8, -16], [8, 16]],
   [[0, 0], [-3, 0], [3, 0], [-6, -6], [6, 6], [-8, -13], [8, 13], [-10, -22], [10, 22]]];
 
-const VERSION = '1217C'; // shown on the title screen: confirms the browser loaded this build
+const VERSION = '1217D'; // shown on the title screen: confirms the browser loaded this build
 let cv, ctx, G, P;
 
 // ---- input -------------------------------------------------------------------
@@ -113,6 +113,7 @@ function setView(side) {
   resize(); // sets H / SW / SH for the new view
 }
 // The Android app follows the phone's orientation: landscape = SIDE view, portrait = TOP view.
+const TOUCH_GAIN = 0.8; // plane travel per finger travel (both in screen terms, so independent of screen size); was 1.3
 const NATIVE = !!(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform());
 const SIDE_WMAX = 560; // widest SIDE view (logical px): about 20:9 with the panel
 let lastLand = null;
@@ -416,7 +417,7 @@ function updatePlayer() {
     const m = simInput();
     const sp = (1.6 + 0.35 * P.speed) * (1 - 0.3 * P.zones.eng), n = m.dx && m.dy ? 0.7071 : 1;
     P.x += (P.zones.lw - P.zones.rw) * 0.35; // a damaged wing drags the ship sideways
-    P.x += m.dx * sp * n + m.tdx * 1.3; P.y += m.dy * sp * n + m.tdy * 1.3;
+    P.x += m.dx * sp * n + m.tdx * TOUCH_GAIN; P.y += m.dy * sp * n + m.tdy * TOUCH_GAIN;
     P.bank = Math.sign(m.dx + m.tdx * 0.5);
     let xmin = 12, xmax = W - 12;
     if (SIDE) { // keep clear of the cave/station floor and ceiling

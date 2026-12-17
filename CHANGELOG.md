@@ -2,8 +2,9 @@
 
 Copyright (c) 2026 ph.d.park@gmail.com. All rights reserved.
 
-## 2026-12-17 (1.4.0)
+## 2026-12-17 (1.4.1)
 ### Changed
+- Touch drag: the plane moved 1.3x the finger travel (too fast on phones); now 0.8x (`TOUCH_GAIN`).
 - Android app: follows the phone's orientation (landscape = SIDE view, portrait = TOP view; `screenOrientation=fullSensor`). Browser keeps the V toggle.
 - SIDE view fills wide screens: the world widens with the window (320 up to 560 logical px, 16:9 ~ 530) instead of leaving bars.
 - Carrier island moved to the port (left) side in the top view and the landing cockpit view, so the side view (seen from starboard) never has it in front of the plane.
