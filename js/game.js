@@ -23,7 +23,7 @@ const VULCAN = [null,
   [[0, 0], [-3, 0], [3, 0], [-6, -8], [6, 8], [-8, -16], [8, 16]],
   [[0, 0], [-3, 0], [3, 0], [-6, -6], [6, 6], [-8, -13], [8, 13], [-10, -22], [10, 22]]];
 
-const VERSION = '1217A'; // shown on the title screen: confirms the browser loaded this build
+const VERSION = '1217C'; // shown on the title screen: confirms the browser loaded this build
 let cv, ctx, G, P;
 
 // ---- input -------------------------------------------------------------------
@@ -89,7 +89,8 @@ function resize() {
   // TOP view grows the world taller (H); SIDE view keeps 320x240 (its short axis is the world width).
   const tw = SIDE ? H0 : W, base = SIDE ? W : H0, T = vh / (vw / tw); // logical height available at full width
   PANEL_H = PANEL_ROW; // always the full row: plane silhouette, hull zones, altimeter tape (no compact strip)
-  H = SIDE ? H0 : Math.max(H0, Math.min(480, Math.floor(T - PANEL_H)));
+  // SIDE view: the world's height becomes the screen width, so a wide (16:9 and beyond) window widens the world instead of leaving bars
+  H = SIDE ? Math.max(H0, Math.min(SIDE_WMAX, Math.floor(vw / vh * (W + PANEL_H)))) : Math.max(H0, Math.min(480, Math.floor(T - PANEL_H)));
   SW = SIDE ? H : W; SH = SIDE ? W : H;
   let s = Math.min(vw / SW, vh / (SH + PANEL_H));
   // desktop: whole-number zoom keeps pixels sharp; phones: use every pixel of the screen
@@ -110,6 +111,18 @@ let VIEW_PREF = false;
 function setView(side) {
   SIDE = side;
   resize(); // sets H / SW / SH for the new view
+}
+// The Android app follows the phone's orientation: landscape = SIDE view, portrait = TOP view.
+const NATIVE = !!(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform());
+const SIDE_WMAX = 560; // widest SIDE view (logical px): about 20:9 with the panel
+let lastLand = null;
+function viewSize() { return { w: window.visualViewport ? visualViewport.width : innerWidth, h: window.visualViewport ? visualViewport.height : innerHeight }; }
+function onResize() {
+  if (NATIVE) {
+    const v = viewSize(), land = v.w > v.h;
+    if (land !== lastLand) { lastLand = land; VIEW_PREF = land; if (SIDE !== land) { setView(land); return; } }
+  }
+  resize();
 }
 function toggleView() {
   VIEW_PREF = !SIDE; setView(VIEW_PREF); AU.sfx('select'); G.viewToast = 90;
@@ -1292,8 +1305,8 @@ function render() {
 function boot() {
   cv = document.getElementById('screen'); ctx = cv.getContext('2d'); ctx.imageSmoothingEnabled = false;
   buildSprites(); applyPixelArt(); initGame(); setupInput();
-  VIEW_PREF = loadView(); setView(VIEW_PREF);
-  addEventListener('resize', resize); addEventListener('orientationchange', () => setTimeout(resize, 200)); document.addEventListener('fullscreenchange', () => setTimeout(resize, 100)); if (window.visualViewport) visualViewport.addEventListener('resize', resize);
+  VIEW_PREF = loadView(); if (NATIVE) { const v = viewSize(); lastLand = v.w > v.h; VIEW_PREF = lastLand; } setView(VIEW_PREF);
+  addEventListener('resize', onResize); addEventListener('orientationchange', () => setTimeout(onResize, 200)); document.addEventListener('fullscreenchange', () => setTimeout(onResize, 100)); if (window.visualViewport) visualViewport.addEventListener('resize', onResize);
   let last = performance.now(), acc = 0;
   const STEP = 1000 / 60;
   function frame(now) {
