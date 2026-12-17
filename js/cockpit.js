@@ -300,7 +300,7 @@ function drawCockpitPanel(c) {
       CK.pitch += (Math.max(-10, Math.min(10, -vx * 5)) - CK.pitch) * 0.1; // + = nose up (horizon drops)
     } else {
       CK.roll += ((-(P.bank || 0) * 0.28) - CK.roll) * 0.1;
-      CK.pitch += (Math.max(-10, Math.min(10, vy * 3)) - CK.pitch) * 0.1;
+      CK.pitch += (Math.max(-10, Math.min(10, -vy * 3)) - CK.pitch) * 0.1; // up the screen = climb: nose up, horizon drops (same as side view)
     }
     const base = [4000, 1500, 60000][(STAGES[G.stage] ? STAGES[G.stage].bg : 0)];
     CK.alt += (base + (H - P.y) * 14 + Math.sin(G.t * 0.02) * 40 - CK.alt) * 0.08;

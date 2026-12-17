@@ -4,6 +4,7 @@ Copyright (c) 2026 ph.d.park@gmail.com. All rights reserved.
 
 ## 2026-12-17
 ### Fixed
+- Top view cockpit/gyro pitch was inverted: moving up the screen now pitches the nose up (horizon drops), matching the side view and landing.
 - Landing/refuel scenes in portrait (TOP) view: the extra band above the scene now matches the stage backdrop (sea sky, bio-hive, or space) instead of always being blue sky.
 ### Changed
 - Version 1.3.0 (versionCode 5, VERSION 1217A).
