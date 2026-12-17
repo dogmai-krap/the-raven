@@ -26,7 +26,8 @@ const BASS = {
   drive:  [1,0,1,0,2,0,1,0,1,0,1,0,2,0,3,0],
   gallop: [1,0,1,1,1,0,1,1,1,0,1,1,1,0,2,1],
   sync:   [1,0,0,1,0,0,2,0,1,0,0,1,0,0,3,0],
-  half:   [1,0,2,0,1,0,2,0,1,0,2,0,1,0,3,0]
+  half:   [1,0,2,0,1,0,2,0,1,0,2,0,1,0,3,0],
+  mars:   [1,0,0,0,0,0,1,0,0,0,0,0,1,0,0,0,0,0,1,0,0,0,0,0,1,0,0,0,0,0] // quarter-note pulse, 30 steps = one 5/4 bar
 };
 const DRUM = {
   rock:  { k: [0,3,8,10], s: [4,12], h: 2 },
@@ -70,18 +71,15 @@ const S3B = [
   'F#6 - E6 - D6 - A5 - D6 . F#6 . A6 - - -'];
 
 const SONGS = {
+  // ---- TITLE: opening 4 bars of Holst's "Mars, the Bringer of War" (public domain, 1914).
+  // 5/4 col-legno ostinato on G, quiet; 6 steps per beat (spb 30) so the triplet fits.
   title: {
-    bpm: 112, arp: 'pulse', bass: 'half', drum: 'half',
-    chords: chs('M34 M44 M39 M34 M34 M44 M39 M41'),
-    lead: bars(
-      'F5 . . F5 Bb5 - - - - - D6 - F6 - - -',
-      'Eb5 . . Eb5 Ab5 - - - - - C6 - Eb6 - - -',
-      'Bb5 . . Bb5 Eb6 - - - - - G6 - Bb6 - - -',
-      'Ab6 - G6 - F6 - D6 - Bb5 . D6 . F6 - - -',
-      'F5 . . F5 Bb5 - - - - - D6 - F6 - - -',
-      'Eb6 . Eb6 . D6 . C6 . Bb5 . C6 . Eb6 - - -',
-      'G6 . G6 . F6 . Eb6 . D6 . Eb6 . F6 - - -',
-      'F6 - - . A5 . C6 . F6 - - - - . F5 .')
+    bpm: 126, sub: 6, spb: 30, arp: null, bass: 'mars', drum: null,
+    chords: chs('m43 m43 m43 m43'),
+    lead: bars('G3 . G3 . G3 . G3 . . . . . G3 . . . . . G3 . . G3 . . G3 . . . . .',
+      'G3 . G3 . G3 . G3 . . . . . G3 . . . . . G3 . . G3 . . G3 . . . . .',
+      'G3 . G3 . G3 . G3 . . . . . G3 . . . . . G3 . . G3 . . G3 . . . . .',
+      'G3 . G3 . G3 . G3 . . . . . G3 . . . . . G3 . . G3 . . G3 . . . . .')
   },
   s1: {
     bpm: 150, arp: 'stab', bass: 'sync', drum: 'rock',
@@ -323,7 +321,7 @@ const AU = {
   stop() { this.song = null; this.pending = null; },
   tick() {
     const c = this.ctx; if (!c || !this.song) return;
-    const s = this.song, sd = 60 / (s.bpm * (this.tempo || 1)) / 4;
+    const s = this.song, sd = 60 / (s.bpm * (this.tempo || 1)) / (s.sub || 4);
     if (this.nextT < c.currentTime - 0.2) this.nextT = c.currentTime + 0.02; // tab was hidden
     while (this.nextT < c.currentTime + 0.15) {
       this.playStep(s, this.step, this.nextT, sd);
@@ -385,12 +383,12 @@ const AU = {
     });
   },
   playStep(s, st, t, sd) {
-    const i = st % 16, bar = Math.floor(st / 16), tok = s.lead[st], L = s.lead.length;
+    const SB = s.spb || 16, i = st % SB, bar = Math.floor(st / SB), tok = s.lead[st], L = s.lead.length;
     const ch = s.chords[bar % s.chords.length], tones = CHT[ch[1]];
     let r = ch[0]; while (r < 38) r += 12; while (r > 49) r -= 12;
     const base = 60 + (ch[0] % 12);
     if (tok !== '-' && tok !== '.') {
-      let n = 1; while (n < 16 && s.lead[(st + n) % L] === '-') n++;
+      let n = 1; while (n < SB && s.lead[(st + n) % L] === '-') n++;
       if (s.wave) this.leadNote(nfreq(tok), n * sd * 0.94, t, s.wave); else this.guitarLead(nfreq(tok), n * sd * 0.94, t);
     }
     // harmony voice
@@ -407,7 +405,7 @@ const AU = {
     // bass
     const bp = BASS[s.bass || 'drive'], bv = bp[i];
     if (bv) {
-      const off = bv === 2 ? 12 : bv === 3 ? 7 : 0, bd = sd * (bp[(i + 1) & 15] ? 0.9 : 1.8), bf = mfreq(r + off);
+      const off = bv === 2 ? 12 : bv === 3 ? 7 : 0, bd = sd * (bp[(i + 1) % bp.length] ? 0.9 : 1.8), bf = mfreq(r + off);
       this.tone(bf, bd, 'triangle', 0.22, 0, this.mus, t);
       this.tone(bf, bd, 'sawtooth', 0.055, 0, this.mus, t);
     }

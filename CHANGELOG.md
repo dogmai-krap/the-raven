@@ -2,6 +2,11 @@
 
 Copyright (c) 2026 ph.d.park@gmail.com. All rights reserved.
 
+## Unreleased
+### Changed
+- Title screen BGM: the first 4 bars of Holst's "Mars, the Bringer of War" (public domain) as a 5/4 G ostinato. Brass theme not added yet; rhythm/pitches are approximate.
+- Audio engine: songs may set `spb` (steps per bar) and `sub` (steps per beat); defaults stay 16 / 4.
+
 ## 2026-12-17 (1.4.1)
 ### Changed
 - Touch drag: the plane moved 1.3x the finger travel (too fast on phones); now 0.8x (`TOUCH_GAIN`).
