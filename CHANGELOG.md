@@ -4,8 +4,11 @@ Copyright (c) 2026 ph.d.park@gmail.com. All rights reserved.
 
 ## Unreleased
 ### Changed
+- Landing and refuelling missions are now a single attempt (no retry): a crash / splash / hard landing / wire snap, a drogue hit or a dropped connection ends the mission (`LANDING ABORTED` / `REFUELING ABORTED`, no bonus). Set `LAND.tries` / `REF.tries` to 3 to restore the old three tries.
+- Refuelling mission: the U-turn works here too (hold the slow key at low speed; same animation as the carrier landing, shared code `uTurnStart/Step/End/Fx` + `drawTurnJet`). Missing the nozzle (flying past it) no longer costs anything: turn around and come back. After a turn the cockpit view no longer shows the tanker ahead.
 - Player hit radius against enemy bullets 1.5 -> 2 px (`PLAYER_HIT_R`); bullets now connect at 4 px (normal) / 5 px (big) from the plane centre.
 ### Fixed
+- Side-view nebula background left a black gap on the left when the scroll went negative (flying west in the landing / refuelling scenes).
 - Cockpit forward view: boss damage now shows. The part being shot flashes white, destroyed parts (turrets / eyes / cannons / pods / core) stay as charred craters with embers and smoke, badly hurt parts smoke and spark, scorch marks spread as the hull weakens, a hull bar sits over the boss, and the boss shakes and blows up while dying (it used to be a static silhouette that vanished the moment it started dying).
 ### Added
 - Carrier landing: U-turn. Hold the slow key (LEFT while flying east, RIGHT while flying west) below stall speed for ~0.5 s and the plane banks through a half circle (profile squashes edge-on, nose pitches up, wingtip vapour) and flies back the other way. The plane drifts to the trailing side of the screen, controls mirror, and the cockpit view shows the carrier from the bow end.

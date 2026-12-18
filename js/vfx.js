@@ -84,7 +84,7 @@ function nebula(side, kind) {
 function drawNebula(c, scroll, par, kind = 'space', alpha = 1, comp = 'source-over') {
   const n = nebula(SIDE, kind);
   c.save(); c.globalAlpha = alpha; c.globalCompositeOperation = comp;
-  if (SIDE) { let x = -((scroll * par) % 512); for (; x < SW; x += 512) c.drawImage(n, Math.round(x), 0); }
+  if (SIDE) { let x = -((((scroll * par) % 512) + 512) % 512); for (; x < SW; x += 512) c.drawImage(n, Math.round(x), 0); } // scroll can be negative (flying west in the landing scenes)
   else { let y = (scroll * par) % 512 - 512; for (; y < H; y += 512) c.drawImage(n, 0, Math.round(y)); }
   c.restore();
 }

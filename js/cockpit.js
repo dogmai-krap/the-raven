@@ -246,7 +246,7 @@ function drawCockpitView(c, x, y, w, h) {
   c.restore();
   const hy = cy + hz;
   if (lnd && !ref) drawCarrierAhead(c, cx, hy, S);
-  if (ref) drawTankerAhead(c, cx, hy, w, h, x, y, S, h < COMPACT_H ? 2 : 5);
+  if (ref && G.land.dir > 0) drawTankerAhead(c, cx, hy, w, h, x, y, S, h < COMPACT_H ? 2 : 5); // after a U-turn the tanker is behind us
   if (!lnd) { // contacts ahead, far to near
     const list = [];
     const place = (ox, oy, spanW, spanH, maxDz, type, obj) => {

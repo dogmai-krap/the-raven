@@ -564,7 +564,7 @@ function endStage() {
 // and touch down before the last arresting wire. Too fast and the wire snaps.
 const GEAR_V = 3.8; // landing: gear comes down once airspeed drops below this (~190 KT)
 const LH = 240; // landing / refuelling scenes are laid out on a fixed 240-high stage
-const LAND = { safeLo: 2.4, safeHi: 3.4, stall: 2.3, hardVy: 1.9, shipV: 1.0, planeX: 70, tries: 3 };
+const LAND = { safeLo: 2.4, safeHi: 3.4, stall: 2.3, hardVy: 1.9, shipV: 1.0, planeX: 70, tries: 1 }; // tries = attempts per mission (1 = no retry after a crash; set 3 to restore the old 3 tries)
 // U-turn: hold the slow key (LEFT while flying right, RIGHT while flying left) below stall speed for UT_HOLD frames;
 // the plane then banks through a half circle over UT_T frames and flies back the other way. Passing the carrier
 // (wave-off / bolter) is no longer a failure: just turn around and make another pass.
@@ -572,6 +572,30 @@ const UT_HOLD = 30, UT_T = 84, UT_V = 2.6, UT_ZD = 110;
 // The turn is a flat half circle seen from the side: it swings out ahead (x), then back, while coming toward the camera (zd = depth, drawn as
 // a larger sprite sitting lower on screen) and heading through head-on at the apex. The camera stays put during the turn (L.ux), so the
 // plane really traces a big U on screen; afterwards the extra depth fades out as it flies away.
+function uTurnStart(L) { L.turn = { t: 0, from: L.dir, px0: L.px }; L.v = UT_V; L.hold = 0; AU.sfx('elev'); }
+// one frame of the turn: heading swings 180 degrees, speed along the old heading is v*cos(theta); returns true on the last frame
+function uTurnStep(L, minY) {
+  const T = L.turn; T.t++;
+  const th = Math.min(1, T.t / UT_T) * Math.PI;
+  L.px += T.from * L.v * Math.cos(th);
+  L.ux = L.px - T.px0; L.zd = UT_ZD * (1 - Math.cos(th)) / 2;
+  L.vy += (-0.05 - L.vy) * 0.15; L.py = Math.max(minY, L.py + L.vy);
+  if (th >= Math.PI / 2) L.dir = -T.from;
+  return T.t >= UT_T;
+}
+function uTurnEnd(L) { L.turn = null; L.hold = 0; L.v = UT_V; }
+// per-frame upkeep: screen side of the plane, depth/offset settling after a turn, vapour trail
+function uTurnFx(L) {
+  L.sx += (((L.turn ? L.turn.from : L.dir) > 0 ? LAND.planeX : SW - LAND.planeX) - L.sx) * 0.06; // the plane drifts to the trailing side so the view ahead is open
+  if (!L.turn) { L.zd *= 0.97; L.ux *= 0.9; }
+  if (L.turn && L.t % 2 === 0) { // vapour puff off the tail, anchored in the world so the U shows up as a curved trail
+    const hd = L.turn.from > 0 ? Math.min(1, L.turn.t / UT_T) * Math.PI : Math.PI - Math.min(1, L.turn.t / UT_T) * Math.PI;
+    L.trail.push({ x: L.px - Math.cos(hd) * 11 * (1 + L.zd / 220), y: L.py + 3 + L.zd * 0.12, a: 0, s: 3 + L.zd / 60 });
+  }
+  for (const p of L.trail) p.a++;
+  if (L.trail.length && L.trail[0].a >= 60) L.trail = L.trail.filter(p => p.a < 60);
+}
+const UT_FIELDS = { dir: 1, sx: LAND.planeX, turn: null, hold: 0, waved: false, ux: 0, zd: 0 };
 function startLanding() {
   G.state = 'landing'; G.phaseT = 0; // works in both views: portrait draws the scene bottom-aligned (see sceneBegin)
   G.eb.length = 0; G.pb.length = 0; G.enemies.length = 0; G.items.length = 0; G.fx.length = 0; G.delayed.length = 0;
@@ -598,7 +622,7 @@ function sceneBegin(c, camX) {
 }
 function sceneEnd(c) { if (sceneSH - LH > 0) { c.restore(); SH = sceneSH; } }
 function resetApproach() {
-  Object.assign(G.land, { st: 'approach', t: 0, px: 0, py: 60, v: 5, vy: 0.3, cx: 1000, wire: 0, tdVy: 0, hide: false, snapT: 0, gear: 0, dir: 1, sx: LAND.planeX, turn: null, hold: 0, waved: false, ux: 0, zd: 0, trail: [] });
+  Object.assign(G.land, { st: 'approach', t: 0, px: 0, py: 60, v: 5, vy: 0.3, cx: 1000, wire: 0, tdVy: 0, hide: false, snapT: 0, gear: 0, trail: [] }, UT_FIELDS);
 }
 function landFail(msg, crash) {
   const L = G.land;
@@ -621,29 +645,17 @@ function updateLanding() {
     ky = (btn('down') ? 1 : 0) - (btn('up') ? 1 : 0) + Math.max(-1, Math.min(1, touch.dy * 0.4));
   touch.dx = 0; touch.dy = 0;
   L.cx += LAND.shipV;
-  L.sx += (((L.turn ? L.turn.from : L.dir) > 0 ? LAND.planeX : SW - LAND.planeX) - L.sx) * 0.06; // the plane drifts to the trailing side of the screen so the view ahead is open
-  if (!L.turn) { L.zd *= 0.97; L.ux *= 0.9; } // settle after a turn
-  if (L.turn && L.t % 2 === 0) { // vapour puff off the tail, anchored in the world so the U shows up as a curved trail
-    const hd = L.turn.from > 0 ? Math.min(1, L.turn.t / UT_T) * Math.PI : Math.PI - Math.min(1, L.turn.t / UT_T) * Math.PI;
-    L.trail.push({ x: L.px - Math.cos(hd) * 11 * (1 + L.zd / 220), y: L.py + 3 + L.zd * 0.12, a: 0, s: 3 + L.zd / 60 });
-  }
-  for (const p of L.trail) p.a++;
-  if (L.trail.length && L.trail[0].a >= 60) L.trail = L.trail.filter(p => p.a < 60);
+  uTurnFx(L);
   const gearWant = (!L.turn && (L.v < GEAR_V || L.st !== 'approach')) ? 1 : 0, gp = L.gear; // gear tucked away through the turn
   L.gear = gearWant ? Math.min(1, L.gear + 0.04) : Math.max(0, L.gear - 0.04);
   if (gp === 0 && L.gear > 0) { AU.sfx('elev'); L.msg = 'LANDING GEAR DOWN'; L.msgT = 60; }
   switch (L.st) {
     case 'approach': {
       const dir = L.dir;
-      if (L.turn) { // U-turn: heading swings 180 degrees; speed along the old heading is v*cos(theta)
-        const T = L.turn; T.t++;
-        const th = Math.min(1, T.t / UT_T) * Math.PI;
-        L.px += T.from * L.v * Math.cos(th);
-        L.ux = L.px - T.px0; L.zd = UT_ZD * (1 - Math.cos(th)) / 2;
-        L.vy += (-0.05 - L.vy) * 0.15; L.py = Math.max(16, L.py + L.vy);
-        if (th >= Math.PI / 2) L.dir = -T.from;
+      if (L.turn) {
+        const done = uTurnStep(L, 16);
         if (L.py + 5 >= LH - 12) landFail('SPLASH!', true);
-        else if (T.t >= UT_T) { L.turn = null; L.hold = 0; L.v = UT_V; L.msg = L.dir > 0 ? 'HEADING EAST - BACK TO THE STERN' : 'HEADING WEST'; L.msgT = 70; }
+        else if (done) { uTurnEnd(L); L.msg = L.dir > 0 ? 'HEADING EAST - BACK TO THE STERN' : 'HEADING WEST'; L.msgT = 70; }
         break;
       }
       const fwd = kx * dir; // + = throttle up, - = throttle back
@@ -652,7 +664,7 @@ function updateLanding() {
       const stall = L.hold > 0 ? 0 : Math.max(0, LAND.stall - L.v) * 2.5; // holding for the turn: the plane is kept level
       L.vy += (0.35 + Math.max(-1, Math.min(1, ky)) * 0.9 + stall - L.vy) * 0.12;
       L.px += L.v * dir; L.py = Math.max(16, L.py + L.vy);
-      if (L.hold >= UT_HOLD) { L.turn = { t: 0, from: dir, px0: L.px }; L.v = UT_V; L.hold = 0; L.msg = 'U-TURN!'; L.msgT = 60; AU.sfx('elev'); break; }
+      if (L.hold >= UT_HOLD) { uTurnStart(L); L.msg = 'U-TURN!'; L.msgT = 60; break; }
       const hook = landHook(L), bottom = L.py + 5;
       if (dir > 0) {
         if (L.px < L.cx) L.waved = false;
@@ -712,10 +724,11 @@ function updateLanding() {
 // A transport tanker trails a hose with a drogue (nozzle).  Match its speed (LEFT/RIGHT), line the
 // nose probe up with the nozzle (UP/DOWN) and plug in.  Too fast = drogue hit; drifting out of the
 // window while connected = disconnect.  Hold the connection until the tanks are full.
-const REF = { tv: 2.6, tolV: 0.5, winX: 16, winY: 12, tries: 3, probe: 17, hoseX: -50, hoseY: 8, hoseL: 74 };
+const REF = { tv: 2.6, tolV: 0.5, winX: 16, winY: 12, tries: 1, // tries: attempts per mission (1 = no retry; 3 = old behaviour)
+  probe: 17, hoseX: -50, hoseY: 8, hoseL: 74 };
 function resetRefuel() {
   Object.assign(G.land, { st: 'approach', t: 0, px: 0, py: 120, v: 5, vy: 0, tx: 520, ty: 64, tv: REF.tv,
-    fuel: 0, rx: 0, hide: false, sloppy: false, whip: 0, gear: 0, plug: 0 });
+    fuel: 0, rx: 0, hide: false, sloppy: false, whip: 0, gear: 0, plug: 0, trail: [] }, UT_FIELDS);
 }
 function drogueAt(L) { // resting nozzle position (world x, y)
   return { x: L.tx + REF.hoseX - REF.hoseL + Math.sin(L.t * 0.045) * 2.5,
@@ -736,21 +749,34 @@ function updateRefuel() {
   touch.dx = 0; touch.dy = 0;
   L.ty = 64 + Math.sin(L.t * 0.02) * 1.5; L.tx += L.tv; L.whip *= 0.96;
   const flying = L.st === 'approach' || L.st === 'plug';
+  uTurnFx(L);
   if (flying) {
-    if (kx < 0) L.v = Math.max(1.2, L.v - 0.035); else if (kx > 0) L.v = Math.min(5.5, L.v + 0.035);
-    const stall = Math.max(0, 1.8 - L.v) * 2.5;
-    L.vy += (Math.max(-1, Math.min(1, ky)) * 1.3 + stall - L.vy) * 0.15;
-    L.px += L.v; L.py = Math.max(24, L.py + L.vy);
-    if (L.py + 5 >= LH - 12) { L.hide = true; boom(LAND.planeX, L.py, 18, false); AU.sfx('splash'); G.shake = 16; L.st = 'crash'; L.t = 0; L.msg = 'SPLASH!'; L.msgT = 110; }
+    if (L.turn) { // U-turn (not while plugged in): the plane swings round and re-approaches the tanker
+      const done = uTurnStep(L, 24);
+      if (L.py + 5 >= LH - 12) { L.hide = true; boom(L.sx + L.ux, L.py, 18, false); AU.sfx('splash'); G.shake = 16; L.st = 'crash'; L.t = 0; L.msg = 'SPLASH!'; L.msgT = 110; }
+      else if (done) { uTurnEnd(L); L.msg = L.dir > 0 ? 'HEADING EAST - BACK TO THE TANKER' : 'HEADING WEST'; L.msgT = 70; }
+    } else {
+      const dir = L.dir, fwd = kx * dir; // + = throttle up, - = throttle back
+      if (fwd < 0) L.v = Math.max(1.2, L.v - 0.035); else if (fwd > 0) L.v = Math.min(5.5, L.v + 0.035);
+      if (L.st === 'approach' && fwd < 0 && L.v <= 1.8) L.hold++; else if (fwd > 0 || L.st !== 'approach') L.hold = 0; else L.hold = Math.max(0, L.hold - 1);
+      const stall = L.hold > 0 ? 0 : Math.max(0, 1.8 - L.v) * 2.5; // holding for the turn: the plane is kept level
+      L.vy += (Math.max(-1, Math.min(1, ky)) * 1.3 + stall - L.vy) * 0.15;
+      L.px += L.v * dir; L.py = Math.max(24, L.py + L.vy);
+      if (L.py + 5 >= LH - 12) { L.hide = true; boom(L.sx + L.ux, L.py, 18, false); AU.sfx('splash'); G.shake = 16; L.st = 'crash'; L.t = 0; L.msg = 'SPLASH!'; L.msgT = 110; }
+      else if (L.hold >= UT_HOLD) { uTurnStart(L); L.msg = 'U-TURN!'; L.msgT = 60; }
+    }
   }
   const d = drogueAt(L), tipX = L.px + REF.probe, tipY = L.py - 2;
   switch (L.st) {
     case 'approach':
-      if (tipX >= d.x - 3) {
-        if (Math.abs(tipY - d.y) <= 6) {
-          if (Math.abs(L.v - L.tv) <= REF.tolV) { L.st = 'plug'; L.t = 0; L.rx = 0; AU.sfx('trap'); L.msg = 'CONNECTED! HOLD POSITION'; L.msgT = 90; }
-          else refFail('TOO FAST!  DROGUE HIT');
-        } else if (tipX > d.x + 6) refFail('MISSED THE NOZZLE');
+      if (L.dir > 0 && !L.turn) {
+        if (tipX < d.x - 3) L.waved = false;
+        else {
+          if (Math.abs(tipY - d.y) <= 6) {
+            if (Math.abs(L.v - L.tv) <= REF.tolV) { L.st = 'plug'; L.t = 0; L.rx = 0; AU.sfx('trap'); L.msg = 'CONNECTED! HOLD POSITION'; L.msgT = 90; }
+            else refFail('TOO FAST!  DROGUE HIT');
+          } else if (tipX > d.x + 6 && !L.waved) { L.waved = true; L.msg = 'MISSED THE NOZZLE  HOLD LEFT TO TURN'; L.msgT = 140; AU.sfx('deny'); } // no penalty: turn around and come back
+        }
       }
       break;
     case 'plug': {
@@ -809,12 +835,43 @@ function drawTanker(c, x, y) {
   c.restore();
 }
 // Landing and refuelling happen in the stage's own backdrop: sea + sky, bio-hive cavern or orbital station.
+// The player jet with the U-turn animation, shared by the carrier landing and the refuelling scene.
+// Heading h: 0 = flying right (profile), PI/2 = head-on, PI = flying left. Frames every 22.5 degrees from SPR.playerT, the profile
+// sprite (flipped) at both ends. The plane banks into the turn, grows as it swings toward the camera and leaves a vapour trail.
+// o: { pitch (nose angle when flying straight), hook (tail hook), probe (refuelling probe), gear }
+function drawTurnJet(c, L, o) {
+  const camX = L.px - L.sx - L.ux;
+  const T = L.turn, th = T ? Math.min(1, T.t / UT_T) * Math.PI : 0, sn = Math.sin(th);
+  const h = T ? (T.from > 0 ? th : Math.PI - th) : (L.dir > 0 ? 0 : Math.PI);
+  const fi = Math.round(h / (Math.PI / 8)), prof = fi <= 0 || fi >= 8; // 0..8
+  const zs = 1 + L.zd / 220, px = Math.round(L.sx + L.ux), py = Math.round(L.py) - 1 + Math.round(L.zd * 0.12);
+  c.save(); c.translate(px, py); c.scale(zs, zs);
+  if (T) c.rotate(-0.5 * sn * T.from); // bank into the turn (right turn when flying east, left when flying west)
+  else if (o.pitch) c.rotate((L.dir > 0 ? 1 : -1) * o.pitch);
+  if (prof) {
+    c.scale(fi >= 8 ? -1 : 1, 1);
+    if (o.hook) pline(c, -9, 3, -12, 7, '#fcd800'); // tail hook down
+    drawPlayerSide(c, { dim: 0, gear: o.gear || 0 });
+    if (o.probe) { c.fillStyle = '#bcbcbc'; c.fillRect(9, -1, 9, 1); c.fillStyle = '#fcfcfc'; c.fillRect(16, -1, 2, 1); } // refuelling probe
+  } else drawSpr(c, SPR.playerT[fi - 1], 0, 0);
+  c.restore();
+  if (L.trail.length) { // vapour trail: world-anchored puffs that fade
+    for (const p of L.trail) { c.globalAlpha = Math.max(0, 0.55 * (1 - p.a / 60)); c.fillStyle = '#fcfcfc'; const r = Math.max(1, Math.round(p.s * (1 - p.a / 90))); c.fillRect(Math.round(p.x - camX) - (r >> 1), Math.round(p.y) - (r >> 1), r, r); }
+    c.globalAlpha = 1;
+  }
+  if (!T && L.hold > 0 && L.st === 'approach') { // turn-in progress while the slow key is held
+    const bw = 30, bx = Math.round(L.sx - bw / 2), by = Math.round(L.py) + 12;
+    c.fillStyle = '#000'; c.fillRect(bx - 1, by - 1, bw + 2, 4); c.fillStyle = '#404040'; c.fillRect(bx, by, bw, 2);
+    c.fillStyle = '#fcd800'; c.fillRect(bx, by, Math.round(bw * Math.min(1, L.hold / UT_HOLD)), 2);
+    text(c, 'U-TURN', Math.round(L.sx), by + 5, '#fcd800', 1, 'center');
+  }
+}
 function drawLandBackdrop(c, camX) {
   if (STAGES[G.stage].bg === 0) drawSkySea(c, camX, G.t); else BG.drawSide(c, camX);
   if (STAGES[G.stage].tint) { c.save(); c.globalCompositeOperation = 'multiply'; c.fillStyle = STAGES[G.stage].tint; c.fillRect(0, 0, SW, SH); c.restore(); }
 }
 function drawRefuel(c) {
-  const L = G.land, camX = L.px - LAND.planeX, cx = SW / 2;
+  const L = G.land, camX = L.px - L.sx - L.ux, cx = SW / 2;
   sceneBegin(c, camX);
   drawLandBackdrop(c, camX);
   const sx = L.tx - camX, d = drogueAt(L);
@@ -838,13 +895,7 @@ function drawRefuel(c) {
     if (L.st === 'plug' && blink(8)) { c.fillStyle = '#58d854'; c.fillRect(X - 5, Y - 1, 1, 2); drawGlow(c, X - 4, Y, 9, '#58d854', 0.7); }
   }
   if (STAGES[G.stage].bg === 0) { c.fillStyle = '#fcfcfc'; for (let k = 0; k < 12; k++) { const x = ((k * 31 - camX * 1.2) % SW + SW) % SW; c.fillRect(x | 0, SH - 6 + (k % 3) * 2, 6, 1); } } // surf (sea only)
-  if (!L.hide) {
-    c.save(); c.translate(LAND.planeX, Math.round(L.py) - 1);
-    c.rotate(L.st === 'plug' ? 0 : Math.max(-0.3, Math.min(0.35, L.vy * 0.15)));
-    drawPlayerSide(c, { dim: 0, gear: 0 });
-    c.fillStyle = '#bcbcbc'; c.fillRect(9, -1, 9, 1); c.fillStyle = '#fcfcfc'; c.fillRect(16, -1, 2, 1); // refuelling probe
-    c.restore();
-  }
+  if (!L.hide) drawTurnJet(c, L, { probe: true, pitch: L.st === 'plug' ? 0 : Math.max(-0.3, Math.min(0.35, L.vy * 0.15)) });
   drawFx(c);
   sceneEnd(c);
   // ---- HUD ----
@@ -857,7 +908,8 @@ function drawRefuel(c) {
   text(c, 'FUEL', SW - 110, 16, '#bcbcbc');
   c.fillStyle = '#000'; c.fillRect(SW - 81, 16, 76, 6); c.fillStyle = '#404040'; c.fillRect(SW - 80, 17, 74, 4);
   c.fillStyle = L.fuel >= 100 ? '#58d854' : '#fcd800'; c.fillRect(SW - 80, 17, Math.round(74 * L.fuel / 100), 4);
-  if (L.st === 'approach') {
+  if (L.st === 'approach' && L.dir < 0) text(c, 'HEADING WEST', SW - 110, 28, '#bcbcbc');
+  else if (L.st === 'approach') {
     const dist = Math.max(0, Math.round(d.x - (L.px + REF.probe)));
     text(c, 'DIST ' + dist + 'M', SW - 110, 28, '#bcbcbc');
     const alt = Math.round(-ry);
@@ -868,7 +920,9 @@ function drawRefuel(c) {
     text(c, good ? 'FUELING' : 'DRIFTING!', SW - 110, 28, good ? '#58d854' : '#d82800');
     if (!good) { text(c, (L.rx > 0 ? 'EASE OFF ' : 'SPEED UP ') + (ry > 0 ? 'CLIMB' : ry < -5 ? 'DESCEND' : ''), SW - 110, 38, '#fcd800'); }
   }
-  textS(c, G.touchUI ? 'DRAG L/R: SPEED   U/D: ALTITUDE' : 'LEFT: SLOW RIGHT: FAST UP/DN: ALT', cx, SH - 9, '#fcfcfc', 1, 'center');
+  const rSlow = L.dir > 0 ? 'LEFT' : 'RIGHT', rFast = L.dir > 0 ? 'RIGHT' : 'LEFT';
+  textS(c, G.touchUI ? 'DRAG L/R: SPEED   U/D: ALTITUDE' : rSlow + ': SLOW ' + rFast + ': FAST UP/DN: ALT', cx, SH - 9, '#fcfcfc', 1, 'center');
+  if (L.st === 'approach' && !L.turn) text(c, 'HOLD ' + rSlow + ' AT LOW SPEED: U-TURN', cx, SH - 19, '#7c7c7c', 1, 'center');
   for (let i = 0; i < REF.tries - L.fails; i++) blitTL(c, SPR.life, SW - 10 - i * 9, 48);
   if (L.msgT > 0) {
     const big = L.st === 'done' || L.st === 'crash' || L.st === 'abort';
@@ -1196,32 +1250,8 @@ function drawLanding(c) {
   }
   if (STAGES[G.stage].bg === 0) { c.fillStyle = '#fcfcfc'; for (let k = 0; k < 12; k++) { const x = ((k * 31 - camX * 1.2) % SW + SW) % SW; c.fillRect(x | 0, SH - 6 + (k % 3) * 2, 6, 1); } } // surf (sea only)
   if (!L.hide) {
-    // Heading h: 0 = flying right (profile), PI/2 = head-on, PI = flying left. Frames every 22.5 degrees from SPR.playerT, the profile
-    // sprite (flipped) at both ends. The plane banks into the turn, grows as it swings toward the camera and leaves a vapour trail.
-    const T = L.turn, th = T ? Math.min(1, T.t / UT_T) * Math.PI : 0, sn = Math.sin(th);
-    const h = T ? (T.from > 0 ? th : Math.PI - th) : (L.dir > 0 ? 0 : Math.PI);
-    const fi = Math.round(h / (Math.PI / 8)), prof = fi <= 0 || fi >= 8; // 0..8
-    const zs = 1 + L.zd / 220, px = Math.round(L.sx + L.ux), py = Math.round(L.py) - 1 + Math.round(L.zd * 0.12);
-    c.save(); c.translate(px, py); c.scale(zs, zs);
-    const onDeck = L.st === 'roll' || L.st === 'trap' || L.st === 'done' || (L.st === 'snap' && L.vy === 0);
-    if (T) c.rotate(-0.5 * sn * T.from); // bank into the turn (right turn when flying east, left when flying west)
-    else if (!onDeck) c.rotate((L.dir > 0 ? 1 : -1) * Math.max(-0.3, Math.min(0.35, (L.vy - 0.4) * 0.2)));
-    if (prof) {
-      c.scale(fi >= 8 ? -1 : 1, 1);
-      pline(c, -9, 3, -12, 7, '#fcd800'); // tail hook down
-      drawPlayerSide(c, { dim: 0, gear: L.gear });
-    } else drawSpr(c, SPR.playerT[fi - 1], 0, 0);
-    c.restore();
-    if (L.trail.length) { // vapour trail: world-anchored puffs that fade
-      for (const p of L.trail) { c.globalAlpha = Math.max(0, 0.55 * (1 - p.a / 60)); c.fillStyle = '#fcfcfc'; const r = Math.max(1, Math.round(p.s * (1 - p.a / 90))); c.fillRect(Math.round(p.x - camX) - (r >> 1), Math.round(p.y) - (r >> 1), r, r); }
-      c.globalAlpha = 1;
-    }
-    if (!T && L.hold > 0 && L.st === 'approach') { // turn-in progress while the slow key is held
-      const bw = 30, bx = Math.round(L.sx - bw / 2), by = Math.round(L.py) + 12;
-      c.fillStyle = '#000'; c.fillRect(bx - 1, by - 1, bw + 2, 4); c.fillStyle = '#404040'; c.fillRect(bx, by, bw, 2);
-      c.fillStyle = '#fcd800'; c.fillRect(bx, by, Math.round(bw * Math.min(1, L.hold / UT_HOLD)), 2);
-      text(c, 'U-TURN', Math.round(L.sx), by + 5, '#fcd800', 1, 'center');
-    }
+    const onDeckNow = L.st === 'roll' || L.st === 'trap' || L.st === 'done' || (L.st === 'snap' && L.vy === 0);
+    drawTurnJet(c, L, { hook: true, gear: L.gear, pitch: onDeckNow ? 0 : Math.max(-0.3, Math.min(0.35, (L.vy - 0.4) * 0.2)) });
   }
   drawFx(c);
   sceneEnd(c);
