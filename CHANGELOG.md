@@ -4,7 +4,7 @@ Copyright (c) 2026 ph.d.park@gmail.com. All rights reserved.
 
 ## Unreleased
 ### Changed
-- Player hit radius against enemy bullets 1.5 -> 3 px (`PLAYER_HIT_R`); bullets now connect at 5 px (normal) / 6 px (big) from the plane centre.
+- Player hit radius against enemy bullets 1.5 -> 2 px (`PLAYER_HIT_R`); bullets now connect at 4 px (normal) / 5 px (big) from the plane centre.
 ### Fixed
 - Cockpit forward view: boss damage now shows. The part being shot flashes white, destroyed parts (turrets / eyes / cannons / pods / core) stay as charred craters with embers and smoke, badly hurt parts smoke and spark, scorch marks spread as the hull weakens, a hull bar sits over the boss, and the boss shakes and blows up while dying (it used to be a static silhouette that vanished the moment it started dying).
 ### Added
