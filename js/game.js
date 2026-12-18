@@ -148,6 +148,7 @@ function newPlayer() {
   return { x: W / 2, y: H + 20, weapon: 'V', power: 1, missile: 0, speed: 0, shield: 0, inv: 0, dead: false, respawn: 0, fireCd: 0, mCd: 0, entering: true, bank: 0, hp: 100, zones: { eng: 0, gun: 0, lw: 0, rw: 0 }, hitFlash: 0 };
 }
 const START_BOMBS = 6, MAX_BOMBS = 9;
+const PLAYER_HIT_R = 3; // player hit radius vs enemy bullets (px from the plane centre; bullet radius is added: 5 normal, 6 big)
 function initGame() {
   G = {
     state: 'title', t: 0, stage: 0, loop: 0, score: 0, hi: loadHi(), lives: 2, bombs: START_BOMBS, credits: 0,
@@ -502,7 +503,7 @@ function collide() {
   if (!playerSafe()) {
     for (const b of G.eb) {
       const dx = b.x - P.x, dy = b.y - P.y;
-      if (dx * dx + dy * dy < (b.r + 1.5) ** 2) { b.dead = true; playerHit(); break; }
+      if (dx * dx + dy * dy < (b.r + PLAYER_HIT_R) ** 2) { b.dead = true; playerHit(); break; }
     }
   }
   if (!playerSafe()) {
