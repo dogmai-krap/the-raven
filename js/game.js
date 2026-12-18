@@ -567,7 +567,10 @@ const LAND = { safeLo: 2.4, safeHi: 3.4, stall: 2.3, hardVy: 1.9, shipV: 1.0, pl
 // U-turn: hold the slow key (LEFT while flying right, RIGHT while flying left) below stall speed for UT_HOLD frames;
 // the plane then banks through a half circle over UT_T frames and flies back the other way. Passing the carrier
 // (wave-off / bolter) is no longer a failure: just turn around and make another pass.
-const UT_HOLD = 30, UT_T = 56, UT_V = 2.6;
+const UT_HOLD = 30, UT_T = 84, UT_V = 2.6, UT_ZD = 110;
+// The turn is a flat half circle seen from the side: it swings out ahead (x), then back, while coming toward the camera (zd = depth, drawn as
+// a larger sprite sitting lower on screen) and heading through head-on at the apex. The camera stays put during the turn (L.ux), so the
+// plane really traces a big U on screen; afterwards the extra depth fades out as it flies away.
 function startLanding() {
   G.state = 'landing'; G.phaseT = 0; // works in both views: portrait draws the scene bottom-aligned (see sceneBegin)
   G.eb.length = 0; G.pb.length = 0; G.enemies.length = 0; G.items.length = 0; G.fx.length = 0; G.delayed.length = 0;
@@ -594,7 +597,7 @@ function sceneBegin(c, camX) {
 }
 function sceneEnd(c) { if (sceneSH - LH > 0) { c.restore(); SH = sceneSH; } }
 function resetApproach() {
-  Object.assign(G.land, { st: 'approach', t: 0, px: 0, py: 60, v: 5, vy: 0.3, cx: 1000, wire: 0, tdVy: 0, hide: false, snapT: 0, gear: 0, dir: 1, sx: LAND.planeX, turn: null, hold: 0, waved: false });
+  Object.assign(G.land, { st: 'approach', t: 0, px: 0, py: 60, v: 5, vy: 0.3, cx: 1000, wire: 0, tdVy: 0, hide: false, snapT: 0, gear: 0, dir: 1, sx: LAND.planeX, turn: null, hold: 0, waved: false, ux: 0, zd: 0, trail: [] });
 }
 function landFail(msg, crash) {
   const L = G.land;
@@ -617,18 +620,26 @@ function updateLanding() {
     ky = (btn('down') ? 1 : 0) - (btn('up') ? 1 : 0) + Math.max(-1, Math.min(1, touch.dy * 0.4));
   touch.dx = 0; touch.dy = 0;
   L.cx += LAND.shipV;
-  L.sx += ((L.dir > 0 ? LAND.planeX : SW - LAND.planeX) - L.sx) * 0.06; // the plane drifts to the trailing side of the screen so the view ahead is open
-  const gearWant = (L.v < GEAR_V || L.st !== 'approach') ? 1 : 0, gp = L.gear;
+  L.sx += (((L.turn ? L.turn.from : L.dir) > 0 ? LAND.planeX : SW - LAND.planeX) - L.sx) * 0.06; // the plane drifts to the trailing side of the screen so the view ahead is open
+  if (!L.turn) { L.zd *= 0.97; L.ux *= 0.9; } // settle after a turn
+  if (L.turn && L.t % 2 === 0) { // vapour puff off the tail, anchored in the world so the U shows up as a curved trail
+    const hd = L.turn.from > 0 ? Math.min(1, L.turn.t / UT_T) * Math.PI : Math.PI - Math.min(1, L.turn.t / UT_T) * Math.PI;
+    L.trail.push({ x: L.px - Math.cos(hd) * 11 * (1 + L.zd / 220), y: L.py + 3 + L.zd * 0.12, a: 0, s: 3 + L.zd / 60 });
+  }
+  for (const p of L.trail) p.a++;
+  if (L.trail.length && L.trail[0].a >= 60) L.trail = L.trail.filter(p => p.a < 60);
+  const gearWant = (!L.turn && (L.v < GEAR_V || L.st !== 'approach')) ? 1 : 0, gp = L.gear; // gear tucked away through the turn
   L.gear = gearWant ? Math.min(1, L.gear + 0.04) : Math.max(0, L.gear - 0.04);
   if (gp === 0 && L.gear > 0) { AU.sfx('elev'); L.msg = 'LANDING GEAR DOWN'; L.msgT = 60; }
   switch (L.st) {
     case 'approach': {
       const dir = L.dir;
-      if (L.turn) { // U-turn: speed along the old heading shrinks with cos(theta) and reverses; belly shows at the apex
+      if (L.turn) { // U-turn: heading swings 180 degrees; speed along the old heading is v*cos(theta)
         const T = L.turn; T.t++;
         const th = Math.min(1, T.t / UT_T) * Math.PI;
         L.px += T.from * L.v * Math.cos(th);
-        L.vy += (-0.12 - L.vy) * 0.15; L.py = Math.max(16, L.py + L.vy);
+        L.ux = L.px - T.px0; L.zd = UT_ZD * (1 - Math.cos(th)) / 2;
+        L.vy += (-0.05 - L.vy) * 0.15; L.py = Math.max(16, L.py + L.vy);
         if (th >= Math.PI / 2) L.dir = -T.from;
         if (L.py + 5 >= LH - 12) landFail('SPLASH!', true);
         else if (T.t >= UT_T) { L.turn = null; L.hold = 0; L.v = UT_V; L.msg = L.dir > 0 ? 'HEADING EAST - BACK TO THE STERN' : 'HEADING WEST'; L.msgT = 70; }
@@ -640,7 +651,7 @@ function updateLanding() {
       const stall = L.hold > 0 ? 0 : Math.max(0, LAND.stall - L.v) * 2.5; // holding for the turn: the plane is kept level
       L.vy += (0.35 + Math.max(-1, Math.min(1, ky)) * 0.9 + stall - L.vy) * 0.12;
       L.px += L.v * dir; L.py = Math.max(16, L.py + L.vy);
-      if (L.hold >= UT_HOLD) { L.turn = { t: 0, from: dir }; L.v = UT_V; L.hold = 0; L.msg = 'U-TURN!'; L.msgT = 60; AU.sfx('elev'); break; }
+      if (L.hold >= UT_HOLD) { L.turn = { t: 0, from: dir, px0: L.px }; L.v = UT_V; L.hold = 0; L.msg = 'U-TURN!'; L.msgT = 60; AU.sfx('elev'); break; }
       const hook = landHook(L), bottom = L.py + 5;
       if (dir > 0) {
         if (L.px < L.cx) L.waved = false;
@@ -1161,7 +1172,7 @@ function drawPhaseText(c) {
 
 function drawLanding(c) {
   if (G.land.kind === 'refuel') { drawRefuel(c); return; }
-  const L = G.land, camX = L.px - L.sx, cx = SW / 2;
+  const L = G.land, camX = L.px - L.sx - L.ux, cx = SW / 2;
   sceneBegin(c, camX);
   drawLandBackdrop(c, camX);
   const xs = Math.round(L.cx - camX);
@@ -1184,23 +1195,27 @@ function drawLanding(c) {
   }
   if (STAGES[G.stage].bg === 0) { c.fillStyle = '#fcfcfc'; for (let k = 0; k < 12; k++) { const x = ((k * 31 - camX * 1.2) % SW + SW) % SW; c.fillRect(x | 0, SH - 6 + (k % 3) * 2, 6, 1); } } // surf (sea only)
   if (!L.hide) {
-    // facing: +1 flies right, -1 flies left; during the U-turn the profile squashes through edge-on (cos) and comes out
-    // facing back, while the nose pitches up and the plane rises through the apex of the half circle
+    // Heading h: 0 = flying right (profile), PI/2 = head-on, PI = flying left. Frames every 22.5 degrees from SPR.playerT, the profile
+    // sprite (flipped) at both ends. The plane banks into the turn, grows as it swings toward the camera and leaves a vapour trail.
     const T = L.turn, th = T ? Math.min(1, T.t / UT_T) * Math.PI : 0, sn = Math.sin(th);
-    let fx = T ? T.from * Math.cos(th) : L.dir;
-    if (Math.abs(fx) < 0.14) fx = 0.14 * (fx < 0 ? -1 : 1);
-    c.save(); c.translate(Math.round(L.sx), Math.round(L.py) - 1 - Math.round(sn * 7));
+    const h = T ? (T.from > 0 ? th : Math.PI - th) : (L.dir > 0 ? 0 : Math.PI);
+    const fi = Math.round(h / (Math.PI / 8)), prof = fi <= 0 || fi >= 8; // 0..8
+    const zs = 1 + L.zd / 220, px = Math.round(L.sx + L.ux), py = Math.round(L.py) - 1 + Math.round(L.zd * 0.12);
+    c.save(); c.translate(px, py); c.scale(zs, zs);
     const onDeck = L.st === 'roll' || L.st === 'trap' || L.st === 'done' || (L.st === 'snap' && L.vy === 0);
-    c.scale(fx, 1);
-    c.rotate(onDeck ? 0 : T ? -0.3 * sn : Math.max(-0.3, Math.min(0.35, (L.vy - 0.4) * 0.2)));
-    pline(c, -9, 3, -12, 7, '#fcd800'); // tail hook down
-    drawPlayerSide(c, { dim: 0, gear: L.gear });
+    if (T) c.rotate(-0.5 * sn * T.from); // bank into the turn (right turn when flying east, left when flying west)
+    else if (!onDeck) c.rotate((L.dir > 0 ? 1 : -1) * Math.max(-0.3, Math.min(0.35, (L.vy - 0.4) * 0.2)));
+    if (prof) {
+      c.scale(fi >= 8 ? -1 : 1, 1);
+      pline(c, -9, 3, -12, 7, '#fcd800'); // tail hook down
+      drawPlayerSide(c, { dim: 0, gear: L.gear });
+    } else drawSpr(c, SPR.playerT[fi - 1], 0, 0);
     c.restore();
-    if (T) { // vapour streak off the banking wingtip
-      c.globalAlpha = 0.5 * sn; c.fillStyle = '#fcfcfc';
-      for (let k = 1; k <= 6; k++) c.fillRect(Math.round(L.sx - T.from * Math.cos(th) * k * 4 - 1), Math.round(L.py - 1 - sn * 7 + 4 - k * sn), 2, 1);
+    if (L.trail.length) { // vapour trail: world-anchored puffs that fade
+      for (const p of L.trail) { c.globalAlpha = Math.max(0, 0.55 * (1 - p.a / 60)); c.fillStyle = '#fcfcfc'; const r = Math.max(1, Math.round(p.s * (1 - p.a / 90))); c.fillRect(Math.round(p.x - camX) - (r >> 1), Math.round(p.y) - (r >> 1), r, r); }
       c.globalAlpha = 1;
-    } else if (L.hold > 0 && L.st === 'approach') { // turn-in progress while the slow key is held
+    }
+    if (!T && L.hold > 0 && L.st === 'approach') { // turn-in progress while the slow key is held
       const bw = 30, bx = Math.round(L.sx - bw / 2), by = Math.round(L.py) + 12;
       c.fillStyle = '#000'; c.fillRect(bx - 1, by - 1, bw + 2, 4); c.fillStyle = '#404040'; c.fillRect(bx, by, bw, 2);
       c.fillStyle = '#fcd800'; c.fillRect(bx, by, Math.round(bw * Math.min(1, L.hold / UT_HOLD)), 2);

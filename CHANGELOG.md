@@ -6,6 +6,7 @@ Copyright (c) 2026 ph.d.park@gmail.com. All rights reserved.
 ### Added
 - Carrier landing: U-turn. Hold the slow key (LEFT while flying east, RIGHT while flying west) below stall speed for ~0.5 s and the plane banks through a half circle (profile squashes edge-on, nose pitches up, wingtip vapour) and flies back the other way. The plane drifts to the trailing side of the screen, controls mirror, and the cockpit view shows the carrier from the bow end.
 ### Changed
+- Carrier landing U-turn is now 3D-looking and traces a big U: seven new jet frames (22.5 / 45 / 67.5 / head-on 90 / 112.5 / 135 / 157.5 degrees, `PXART.playerT`, rendered from a low-poly model into the existing palette) replace the flat squash; the plane banks into the turn, swings out ahead and back while coming toward the camera (larger, lower on screen), the camera holds still during the turn, the gear is tucked away, and a vapour trail marks the path. Turn takes 84 frames (was 56).
 - Carrier landing: a wave-off (flying past the stern) and a bolter no longer cost a try; you keep flying and turn around for another pass. Crashes still use up one of the 3 tries. Landing from the bow side is a crash (`WRONG WAY!`).
 - Title screen BGM: the first 4 bars of Holst's "Mars, the Bringer of War" (public domain) as a 5/4 G ostinato. Brass theme not added yet; rhythm/pitches are approximate.
 - Side view: the copper rainbow bars behind the title (and shop) now span the full screen width instead of stopping at 320 px (`drawCopper` uses `SW`).
