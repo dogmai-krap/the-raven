@@ -2,7 +2,7 @@
 
 Copyright (c) 2026 ph.d.park@gmail.com. All rights reserved.
 
-## Unreleased
+## 2026-12-18 (1.5.0)
 ### Changed
 - Landing and refuelling missions are now a single attempt (no retry): a crash / splash / hard landing / wire snap, a drogue hit or a dropped connection ends the mission (`LANDING ABORTED` / `REFUELING ABORTED`, no bonus). Set `LAND.tries` / `REF.tries` to 3 to restore the old three tries.
 - Refuelling mission: the U-turn works here too (hold the slow key at low speed; same animation as the carrier landing, shared code `uTurnStart/Step/End/Fx` + `drawTurnJet`). Missing the nozzle (flying past it) no longer costs anything: turn around and come back. After a turn the cockpit view no longer shows the tanker ahead.
