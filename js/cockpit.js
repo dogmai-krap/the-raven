@@ -81,7 +81,7 @@ function drawHorizon(c, cx, cy, r, roll, pitch, pal, stars) {
 // canopy as it closes in while a dart (~15 wide) stays a speck.  Shapes are drawn in [-1,1] space.
 const CT_DOT = { dart: '#d82800', saucer: '#9ca4b0', gunship: '#9ca4b0', carrier: '#8c94a0', spore: '#58d854', sweeper: '#b0b8c4',
   mine: '#7c7c7c', boss0: '#9ca4b0', boss1: '#b800bc', boss2: '#586070', bullet: '#fcd800' };
-function drawContact(c, type, sx, sy, pw, ph) {
+function drawContact(c, type, sx, sy, pw, ph, obj) {
   if (pw < 4.5) { // too far to see detail: outlined dot
     const w = Math.max(1, Math.round(pw)), h = Math.max(1, Math.round(ph));
     c.fillStyle = '#000'; c.fillRect(Math.round(sx - w / 2) - 1, Math.round(sy - h / 2) - 1, w + 2, h + 2);
@@ -114,6 +114,42 @@ function drawContact(c, type, sx, sy, pw, ph) {
       rect(-1, 0.1, -0.82, 0.95, '#7c8490'); rect(0.82, 0.1, 1, 0.95, '#7c8490'); oval(-0.52, -0.6, 0.2, 0.28, '#9ca4b0'); oval(0.52, -0.6, 0.2, 0.28, '#9ca4b0');
       rect(-0.04, -1, 0.04, -0.55, '#b0b8c4'); oval(0, 0.2, 0.26, 0.3, blink(12) ? '#fcfcfc' : '#3cbcfc'); break;
     default: c.fillStyle = CT_DOT[type] || '#fff'; c.fillRect(X(-1), Y(-1), Math.max(1, pw), Math.max(1, ph));
+  }
+  if (obj && type.startsWith('boss')) drawBossDamage(c, obj, sx, sy, pw, ph);
+}
+// Boss damage on the forward contact: where each part sits on the head-on silhouette (same order as BOSSES[].parts)
+const BOSS_ANCHOR = [
+  [[-0.62, -0.5], [0.62, -0.5], [0, 0.5]],                          // IRON LEVIATHAN: turret, turret, core
+  [[-0.6, -0.2], [0.6, -0.2], [0, 0.5]],                            // HIVE QUEEN: eye, eye, maw core
+  [[-0.91, 0.5], [0.91, 0.5], [-0.52, -0.6], [0.52, -0.6], [0, 0.2]] // OVERMIND CITADEL: cannon x2, pod x2, core
+];
+// Hit flash on the part that is being shot, charred holes with embers and smoke where parts were destroyed, smoke from badly hurt parts,
+// scorch marks as the whole hull weakens, a hull bar, and blasts while the boss is going down.
+function drawBossDamage(c, b, sx, sy, pw, ph) {
+  const A = BOSS_ANCHOR[b.stage]; if (!A) return;
+  const hw = pw / 2, hh = ph / 2, t = G.t, frac = bossHpFrac(b), ap = (u, v) => [Math.round(sx + u * hw), Math.round(sy + v * hh)];
+  const blob = (u, v, r, col, al = 1) => { c.globalAlpha = al; c.fillStyle = col; const q = ap(u, v); c.beginPath(); c.ellipse(q[0], q[1], Math.max(0.8, r * hw), Math.max(0.8, r * hh), 0, 0, Math.PI * 2); c.fill(); c.globalAlpha = 1; };
+  const smoke = (u, v, n, k0) => { for (let k = 0; k < n; k++) { const ph0 = ((t * 0.025 + k / n + k0 * 0.31) % 1); blob(u + Math.sin(ph0 * 6 + k0 + k) * 0.1, v - ph0 * 0.9, 0.06 + ph0 * 0.12, '#303030', 0.7 * (1 - ph0)); } };
+  if (frac < 0.75) { const n = frac < 0.4 ? 4 : 2; for (let k = 0; k < n; k++) blob(Math.sin(k * 5.1 + b.stage) * 0.6, Math.cos(k * 3.7 + b.stage) * 0.5, 0.14 + 0.03 * k, '#101010', 0.55); } // scorch marks
+  b.parts.forEach((p, i) => {
+    const a = A[i]; if (!a) return;
+    const r = p.kind === 'core' ? 0.26 : 0.2;
+    if (!p.alive) { // destroyed: charred crater, embers, smoke
+      blob(a[0], a[1], r * 1.1, '#101010'); blob(a[0], a[1], r * 0.62, '#2a1408');
+      if (((t + i * 5) >> 2) & 1) blob(a[0] + 0.05, a[1] - 0.03, 0.06, '#fc9838');
+      if (!b.dying) smoke(a[0], a[1], 3, i);
+    } else if (p.flash > 0) blob(a[0], a[1], r * 1.2, '#fcfcfc'); // being hit
+    else if (p.hp < p.max * 0.5) { smoke(a[0], a[1], 1, i); if (((t + i * 7) % 18) < 3) blob(a[0], a[1], 0.07, '#fcd800'); } // badly hurt
+  });
+  if (b.dying) { // going down: a string of blasts over the hull
+    for (let k = 0; k < 5; k++) {
+      const q = Math.floor(t / 4) + k * 7, u = Math.sin(q * 12.9898) * 0.85, v = Math.sin(q * 78.233) * 0.8, f = ((t >> 1) + k) % 4;
+      blob(u, v, 0.14 + f * 0.05, f < 2 ? '#fcfcfc' : '#fc9838', 0.9 - f * 0.15);
+    }
+  } else if (pw >= 14) { // hull bar over the contact
+    const bx = Math.round(sx - hw), by = Math.round(sy - hh) - 4, bw = Math.max(4, Math.round(pw));
+    c.fillStyle = '#000'; c.fillRect(bx - 1, by - 1, bw + 2, 4); c.fillStyle = '#404040'; c.fillRect(bx, by, bw, 2);
+    c.fillStyle = frac > 0.5 ? '#d82800' : (blink(8) ? '#fcd800' : '#d82800'); c.fillRect(bx, by, Math.round(bw * frac), 2);
   }
 }
 
@@ -213,16 +249,16 @@ function drawCockpitView(c, x, y, w, h) {
   if (ref) drawTankerAhead(c, cx, hy, w, h, x, y, S, h < COMPACT_H ? 2 : 5);
   if (!lnd) { // contacts ahead, far to near
     const list = [];
-    const place = (ox, oy, spanW, spanH, maxDz, type) => {
+    const place = (ox, oy, spanW, spanH, maxDz, type, obj) => {
       const dz = P.y - oy; if (dz < 4 || dz > maxDz) return;
       const k = 70 / (dz + 30), pw = Math.max(1.5, spanW * k * S), ph = Math.max(1.5, spanH * k * S * 0.55);
-      list.push({ dz, type, pw, ph, sx: cx + (ox - P.x) * k * 0.9 * S, sy: hy - 2 + 10 * k * S });
+      list.push({ dz, type, pw, ph, obj, sx: cx + (ox - P.x) * k * 0.9 * S + (obj && obj.dying ? ((G.t & 1) * 2 - 1) * 1.5 : 0), sy: hy - 2 + 10 * k * S });
     };
     for (const e of G.enemies) if (!e.dead && !e.ground && e.y < P.y) place(e.x, e.y, e.hw * 2, e.hh * 2, 300, e.type);
-    if (G.boss && !G.boss.dying && G.boss.y != null) place(G.boss.x, G.boss.y, G.boss.hw * 2, G.boss.hh * 2, 600, 'boss' + (G.boss.stage | 0));
+    if (G.boss && G.boss.y != null) place(G.boss.x, G.boss.y, G.boss.hw * 2, G.boss.hh * 2, 600, 'boss' + (G.boss.stage | 0), G.boss);
     for (const b of G.eb) if (b.y < P.y) place(b.x, b.y, 3, 3, 300, 'bullet');
     list.sort((a, b) => b.dz - a.dz);
-    for (const o of list) drawContact(c, o.type, o.sx, o.sy, o.pw, o.ph);
+    for (const o of list) drawContact(c, o.type, o.sx, o.sy, o.pw, o.ph, o.obj);
   }
   // HUD reticle
   c.fillStyle = '#58d854'; c.fillRect(cx - 5, cy, 3, 1); c.fillRect(cx + 3, cy, 3, 1); c.fillRect(cx, cy - 5, 1, 3); c.fillRect(cx, cy + 3, 1, 3);
