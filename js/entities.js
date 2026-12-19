@@ -130,15 +130,22 @@ const EUPD = {
   },
   tank(e) {
     e.y += BG.speed;
-    if (e.vx && !SIDE) { // drive along the land only: turn back at the shoreline (water / shallows / screen edge), stop if boxed in
-      const ahead = x => [-13, 0, 13].every(o => BG.landAt(x + Math.sign(e.vx) * 9, e.y + o)); // leading side of the hull, front to back
+    if (e.vx && !SIDE) { // drive along the land only: turn back at the shoreline (water / shallows / screen edge) or another unit, stop if boxed in
+      const ahead = x => [-13, 0, 13].every(o => BG.landAt(x + Math.sign(e.vx) * 9, e.y + o)) // leading side of the hull on land, front to back,
+        && !G.enemies.some(o => o !== e && o.ground && !o.dead && Math.abs(o.y - e.y) < 30 && Math.abs(o.x - x) < 22 && Math.sign(o.x - e.x) === Math.sign(e.vx)); // and no unit in the way
       if (!ahead(e.x + e.vx)) { e.vx = -e.vx; if (!ahead(e.x + e.vx)) e.vx = 0; }
       e.x += e.vx;
     }
-    const a = aimAt(e.x, e.y);
-    let da = a - e.ang; while (da > Math.PI) da -= Math.PI * 2; while (da < -Math.PI) da += Math.PI * 2;
-    e.ang += Math.max(-0.04, Math.min(0.04, da));
-    if (e.y > 8 && e.t % e.rate === 0 && Math.abs(da) < 0.3) eshot(e.x + Math.cos(e.ang) * 9, e.y + Math.sin(e.ang) * 9, e.ang, 1.8);
+    // The gun turns first, then fires: a reloaded tank waits until its barrel points at the player, and the shell leaves the
+    // muzzle along the barrel (the drawn turret / side-view barrel use this same e.ang).
+    const wrap = d => { while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return d; };
+    const a = aimAt(e.x, e.y), turn = wrap(a - e.ang);
+    e.ang = wrap(e.ang + Math.max(-0.035, Math.min(0.035, turn)));
+    if (e.y > 8 && e.t % e.rate === 0) e.loaded = true;
+    if (e.loaded && e.y > 8 && Math.abs(wrap(a - e.ang)) < 0.04) {
+      const [mx, my] = tankMuzzle(e);
+      eshot(mx, my, e.ang, 1.8); spark(mx, my); e.loaded = false;
+    }
   },
   polyp(e) {
     e.y += BG.speed;
@@ -326,34 +333,48 @@ function drawFx(c) {
 // ---- bosses ---------------------------------------------------------------------
 // One boss per stage. Size comes from the sprite (js/bossdata.js, made by art/make_bosses.py); part offsets (dx, dy from the
 // sprite centre, r = hit radius) sit on the matching features of the artwork. restY = hover height.
+// side: where each part sits on the left-facing profile (side view sprite), as (u, v) px from its centre, u = right, v = down.
+// The side view draws the world rotated (world dx = screen down, world dy = screen left), so there a part's world offset is (v, -u).
 const BOSSES = [
   { name: 'STEEL MANTA', restY: 62, glow: '#58e8ff', parts: [      // stage 1: winged gunship, nose down
     { kind: 'turret', dx: -37, dy: 20, r: 9, hp: 60 }, { kind: 'turret', dx: 37, dy: 20, r: 9, hp: 60 },
-    { kind: 'core', dx: 0, dy: 8, r: 11, hp: 170 }] },
+    { kind: 'core', dx: 0, dy: 8, r: 11, hp: 170 }], side: [[-30, 18], [-42, -15], [-8, -2]] },
   { name: 'ABYSS ANGLER', restY: 66, glow: '#b890ff', parts: [     // stage 2: armoured anglerfish with a plasma lure
     { kind: 'cannon', dx: -16, dy: 20, r: 8, hp: 70 }, { kind: 'cannon', dx: 16, dy: 20, r: 8, hp: 70 },
     { kind: 'orb', dx: 0, dy: 45, r: 9, hp: 80 },
-    { kind: 'core', dx: 0, dy: -2, r: 11, hp: 230 }] },
+    { kind: 'core', dx: 0, dy: -2, r: 11, hp: 230 }], side: [[-28, -4], [-22, 12], [-42, -12], [10, -6]] },
   { name: 'STORM MEDUSA', restY: 66, glow: '#ff6cf0', parts: [      // stage 3: cybernetic jellyfish
     { kind: 'cannon', dx: -23, dy: 37, r: 7, hp: 80 }, { kind: 'cannon', dx: 23, dy: 37, r: 7, hp: 80 },
     { kind: 'pod', dx: -33, dy: 19, r: 7, hp: 60 }, { kind: 'pod', dx: 33, dy: 19, r: 7, hp: 60 },
-    { kind: 'core', dx: 0, dy: -30, r: 12, hp: 280 }] },
+    { kind: 'core', dx: 0, dy: -30, r: 12, hp: 280 }], side: [[-25, 29], [25, 29], [-35, 16], [34, 14], [0, -24]] },
   { name: 'IRON HERMIT', restY: 66, glow: '#c878ff', parts: [       // stage 4: hermit crab in a gun-turret shell
     { kind: 'claw', dx: -17, dy: 41, r: 10, hp: 90 }, { kind: 'claw', dx: 17, dy: 41, r: 10, hp: 90 },
     { kind: 'cannon', dx: -24, dy: -19, r: 8, hp: 70 }, { kind: 'cannon', dx: 24, dy: -19, r: 8, hp: 70 },
-    { kind: 'core', dx: 0, dy: -10, r: 11, hp: 320 }] },
+    { kind: 'core', dx: 0, dy: -10, r: 11, hp: 320 }], side: [[-45, 12], [-24, 28], [-14, -27], [-26, -13], [12, -4]] },
   { name: 'CRIMSON KRAKEN', restY: 64, glow: '#58ff70', parts: [    // stage 5: final boss, mechanical octopus
     { kind: 'cannon', dx: -16, dy: -12, r: 8, hp: 90 }, { kind: 'cannon', dx: 16, dy: -12, r: 8, hp: 90 },
     { kind: 'claw', dx: -15, dy: 46, r: 8, hp: 80 }, { kind: 'claw', dx: 15, dy: 46, r: 8, hp: 80 },
-    { kind: 'core', dx: 0, dy: -24, r: 12, hp: 400 }] }
+    { kind: 'core', dx: 0, dy: -24, r: 12, hp: 400 }], side: [[-2, -6], [18, -9], [-36, 22], [28, 30], [28, -24]] }
 ];
-const BOSS_IMG = BOSS_SPR.map((_, k) => [0, 1, 2].map(s => { const i = new Image(); i.src = 'assets/boss/boss' + k + '_' + s + '.png'; return i; }));
+const bossImg = name => { const i = new Image(); i.src = 'assets/boss/' + name + '.png'; return i; };
+const BOSS_IMG = BOSS_SPR.map((_, k) => [0, 1, 2].map(s => bossImg('boss' + k + '_' + s)));      // top view
+const BOSS_IMG_S = BOSS_SPR.map((_, k) => [0, 1, 2].map(s => bossImg('boss' + k + '_s' + s)));  // side view
 
 function makeBoss(stage) {
   const kind = STAGES[stage].boss, def = BOSSES[kind], S = BOSS_SPR[kind], hs = 1 + G.loop * 0.5;
-  const b = { stage: kind, name: def.name, hw: S.w / 2, hh: S.h / 2, x: W / 2, y: -S.h / 2 - 6, restY: def.restY, t: 0, enter: true, dying: 0, spin: 0, parts: [] };
-  for (const p of def.parts) b.parts.push(Object.assign({}, p, { hp: p.hp * hs, max: p.hp * hs, alive: true, flash: 0, ang: Math.PI / 2 }));
+  const b = { stage: kind, name: def.name, x: W / 2, y: -Math.max(S.h, S.side.w) / 2 - 6, t: 0, enter: true, dying: 0, spin: 0, parts: [], view: null };
+  def.parts.forEach((p, i) => { const [su, sv] = def.side[i]; b.parts.push(Object.assign({}, p, { tdx: p.dx, tdy: p.dy, su, sv, hp: p.hp * hs, max: p.hp * hs, alive: true, flash: 0, ang: Math.PI / 2 })); });
+  bossView(b);
   return b;
+}
+// Part offsets, half extents (hw: across = world x, hh: along = world y) and hover height for the current view. Called every
+// frame, so switching TOP <-> SIDE mid-fight just swaps them (the side profile is longer than it is tall, and its parts sit elsewhere).
+function bossView(b) {
+  if (b.view === SIDE) return;
+  b.view = SIDE; b.order = null;
+  const S = BOSS_SPR[b.stage], def = BOSSES[b.stage];
+  if (SIDE) { b.hw = S.side.h / 2; b.hh = S.side.w / 2; b.restY = Math.max(def.restY, S.side.w / 2 + 4); for (const p of b.parts) { p.dx = p.sv; p.dy = -p.su; } }
+  else { b.hw = S.w / 2; b.hh = S.h / 2; b.restY = def.restY; for (const p of b.parts) { p.dx = p.tdx; p.dy = p.tdy; } }
 }
 function coreOpen(b) { return b.parts.every(p => p.kind === 'core' || !p.alive); }
 function partVulnerable(b, p) { return p.alive && (p.kind !== 'core' || coreOpen(b)); }
@@ -361,7 +382,7 @@ function bossHpFrac(b) { let h = 0, m = 0; for (const p of b.parts) { h += Math.
 
 function updateBoss() {
   const b = G.boss; if (!b) return;
-  b.t++;
+  bossView(b); b.t++;
   for (const p of b.parts) if (p.flash > 0) p.flash--;
   if (b.dying) {
     b.dying++;
@@ -388,7 +409,7 @@ function updateBoss() {
   }
   const alive = b.parts.filter(p => p.alive && p.kind !== 'core').length;
 
-  const rt = p => p.dx > 0 ? 1 : 0;
+  const rt = p => p.tdx > 0 ? 1 : 0; // right-hand part of a pair (fires on the off-beat)
   if (b.stage === 0) { // STEEL MANTA: two wing turrets, then the reactor
     b.x = W / 2 + Math.sin(t * 0.012) * 50; b.y = b.restY + Math.sin(t * 0.02) * 8;
     for (const p of b.parts) {
@@ -466,7 +487,7 @@ function updateBoss() {
       if (p.kind === 'cannon') {
         if ((t + rt(p) * 35) % 70 === 0) for (const s of [-24, -12, 0, 12, 24]) eshot(px + Math.cos(p.ang) * 10, py + Math.sin(p.ang) * 10, p.ang + s * Math.PI / 180, 2.3);
       } else if (p.kind === 'claw') {
-        if (t % 10 === 0) eshot(px, py, Math.PI / 2 + Math.sin(t * 0.05) * 0.9 * (p.dx > 0 ? -1 : 1), 1.8);
+        if (t % 10 === 0) eshot(px, py, Math.PI / 2 + Math.sin(t * 0.05) * 0.9 * (p.tdx > 0 ? -1 : 1), 1.8);
         if ((t + rt(p) * 100) % 200 === 0) mkEnemy('mine', px, py + 8);
       } else if (open) {
         if (t % 3 === 0) for (let k = 0; k < 4; k++) eshot(px, py, b.spin + k * Math.PI / 2, 1.5);
@@ -492,13 +513,15 @@ function damagePart(b, p, d) {
 }
 
 // bullet b (player) against boss; returns true if absorbed
-function inHull(b, x, y) { // inside the boss's silhouette (per-row left/right extent of the sprite)
+function inHull(b, x, y) { // inside the boss's silhouette (per-row left/right extent of the sprite drawn in this view)
+  if (SIDE) { const S = BOSS_SPR[b.stage].side, sp = S.spans[Math.floor(x - b.x + S.h / 2)], u = -(y - b.y) + S.w / 2; return !!sp && u >= sp[0] && u <= sp[1]; }
   const S = BOSS_SPR[b.stage], row = Math.floor(y - b.y + S.h / 2), sp = S.spans[row], u = x - b.x + S.w / 2;
   return !!sp && u >= sp[0] && u <= sp[1];
 }
 function hitBoss(bl, bw) {
   const b = G.boss;
   if (!b || b.dying || b.y < 10) return false;
+  bossView(b);
   // Top-down view: a part mounted on the hull is hit by any bullet in its column
   // (lowest parts first), so the hull never shields a part from below.
   if (!b.order) b.order = b.parts.slice().sort((p, q) => q.dy - p.dy);
@@ -517,15 +540,22 @@ function hitBoss(bl, bw) {
 }
 
 // ---- boss drawing ------------------------------------------------------------
-// The artwork has three damage states (intact / battered / wrecked) picked from the remaining hull. The same sprites are used
-// in the top and side views (the side view draws the world rotated, so the boss simply faces left there) and in the cockpit.
+// The artwork has three damage states (intact / battered / wrecked) picked from the remaining hull: a top view (top view and
+// cockpit) and a left-facing profile (side view, drawn upright).
 function bossState(b) { const f = bossHpFrac(b); return b.dying || f < 0.38 ? 2 : f < 0.7 ? 1 : 0; }
-function drawBossSprite(c, b, x, y, w, h) { // centred on (x, y), scaled to w x h
-  const img = BOSS_IMG[b.stage][bossState(b)]; if (!img.complete || !img.naturalWidth) return false;
+function drawBossSprite(c, b, x, y, w, h, side) { // centred on (x, y), scaled to w x h
+  const img = (side ? BOSS_IMG_S : BOSS_IMG)[b.stage][bossState(b)]; if (!img.complete || !img.naturalWidth) return false;
   c.drawImage(img, Math.round(x - w / 2), Math.round(y - h / 2), Math.round(w), Math.round(h)); return true;
 }
 function drawBoss(c, b) {
-  const S = BOSS_SPR[b.stage], jx = b.dying ? ((G.t & 1) * 2 - 1) * 1.5 : 0;
+  bossView(b);
+  const jx = b.dying ? ((G.t & 1) * 2 - 1) * 1.5 : 0;
+  if (SIDE) {
+    const S = BOSS_SPR[b.stage].side;
+    upright(c, b.x + jx, b.y, () => { c.imageSmoothingEnabled = false; drawBossSprite(c, b, 0, 0, S.w, S.h, true); drawBossDamage(c, b, 0, 0, S.w, S.h, false, true); });
+    return;
+  }
+  const S = BOSS_SPR[b.stage];
   c.save(); c.imageSmoothingEnabled = false;
   drawBossSprite(c, b, b.x + jx, b.y, S.w, S.h);
   c.restore();

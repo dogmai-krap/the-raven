@@ -176,19 +176,22 @@ const BG = {
     return this.isGround(this.tileAt(Math.floor(x / TS), Math.ceil((H + this.scroll - y) / TS) - 1));
   },
   // Where a ground unit can enter: a ground tile on one of the two rows just above the screen (top view), or the floor
-  // at the right edge (side view; on the sea stage only an island, never open water). null = no ground there yet (try again later).
+  // at the right edge (side view; on the sea stage only an island, never open water). null = no free ground there yet (try again later).
   groundSpot() {
+    const free = p => !G.enemies.some(e => e.ground && !e.dead && Math.abs(e.x - p.x) < 24 && Math.abs(e.y - p.y) < 30); // not on top of another unit
     if (SIDE) {
       if (this.stage !== 0) return { x: this.groundX(), y: -10 };
       for (let d = 0; d <= 40; d += 8) { // the whole hull (+-16 px) on raised island ground, not a sand bar at sea level
-        const wx = this.scroll + SW + 10 + d; if ([-16, 0, 16].every(o => this.floorH(wx + o) >= 16)) return { x: W - this.floorH(wx) - 10, y: -10 - d };
+        const wx = this.scroll + SW + 10 + d, sp = { x: W - this.floorH(wx) - 10, y: -10 - d };
+        if ([-16, 0, 16].every(o => this.floorH(wx + o) >= 16) && free(sp)) return sp;
       }
       return null;
     }
     for (let k = 0; k < 2; k++) {
       const r = this.spawnRow() + k, cand = [];
-      for (let c = 0; c < 15; c++) if ([-1, 0, 1].every(o => this.isGround(this.tileAt(c, r + o)))) cand.push(c); // hull is ~2 tiles long
-      if (cand.length) return { x: cand[Math.random() * cand.length | 0] * TS + 8, y: H - ((r * TS + 8) - this.scroll) };
+      const y = H - ((r * TS + 8) - this.scroll);
+      for (let c = 0; c < 15; c++) if ([-1, 0, 1].every(o => this.isGround(this.tileAt(c, r + o))) && free({ x: c * TS + 8, y })) cand.push(c); // hull is ~2 tiles long
+      if (cand.length) return { x: cand[Math.random() * cand.length | 0] * TS + 8, y };
     }
     return null;
   },

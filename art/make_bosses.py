@@ -3,6 +3,9 @@
 into assets/boss/bossK_S.png (K = stage 0-4, S = damage state 0-2), background removed, scaled to in-game
 size, plus js/bossdata.js (sprite size + per-row silhouette spans used for bullet hits).
 Stage 1 and 2 sheets are drawn nose-up, so they are rotated 180 degrees to face the player (down).
+Side view: art/boss-src/side.jpg (bottom row = left-facing profiles, intact only) -> assets/boss/bossK_sS.png; the
+battered / wrecked side states are synthesised (darkened, scorched, embers, chunks blown out), and BOSS_SPR[k].side
+holds their size and spans.
 Run: python3 art/make_bosses.py   (needs Pillow + numpy + scipy)"""
 import json, os
 import numpy as np
@@ -72,6 +75,63 @@ for k, (src, rot, H) in CFG.items():
         if s == 0: spans = [[int(np.where(r[:, 3] > 60)[0].min()), int(np.where(r[:, 3] > 60)[0].max())] if (r[:, 3] > 60).any() else None for r in np.array(out)]
     meta[k] = {'w': tw, 'h': th, 'spans': spans}
     print(k, tw, th)
+
+# ---- side view ------------------------------------------------------------------------------
+# stage -> (bbox of the profile in side.jpg bottom row, in-game length in px)
+SIDE = {0: ((34, 523, 263, 657), 118), 1: ((274, 508, 532, 674), 112), 4: ((546, 509, 808, 690), 118),
+        3: ((829, 495, 1054, 684), 110), 2: ((1102, 475, 1312, 724), 76)}
+sheet = np.array(Image.open(os.path.join(ROOT, 'art', 'boss-src', 'side.jpg')).convert('RGB'))
+
+def damage(rgb, a, level, seed):
+    '''battered (1) / wrecked (2) version of an intact profile: duller metal, soot patches, cracks, embers, holes'''
+    rng = np.random.default_rng(seed); h, w = a.shape
+    f = rgb.astype(float)
+    grey = f.mean(axis=2, keepdims=True)
+    f = f * (1 - 0.22 * level) + grey * 0.22 * level                       # desaturate
+    f *= 1 - 0.1 * level                                                # darken
+    noise = ndi.gaussian_filter(rng.random((h, w)), 9); noise = (noise - noise.min()) / (np.ptp(noise) + 1e-9)
+    soot = np.clip((noise - (0.66 - 0.1 * level)) * 5, 0, 1)[..., None]
+    f = f * (1 - 0.6 * soot)
+    fine = ndi.gaussian_filter(rng.random((h, w)), 2.2); fine = (fine - fine.min()) / (np.ptp(fine) + 1e-9)
+    cracks = (np.abs(fine - 0.5) < 0.012 * level) & (a > 0.9)
+    f[cracks] *= 0.25
+    inside = ndi.binary_erosion(a > 0.9, iterations=6)
+    if level == 2:                                                       # chunks blown off near the edges
+        edge = (a > 0.5) & ~ndi.binary_erosion(a > 0.5, iterations=9)
+        holes = edge & (noise > 0.76)
+        a = np.where(holes, 0, a)
+        rim = ndi.binary_dilation(holes, iterations=3) & (a > 0.5)
+        f[rim] = f[rim] * 0.45 + np.array([70, 34, 12]) * 0.55
+    ys, xs = np.where(inside)
+    for i in range(3 + 4 * level):                                       # embers: orange / yellow glows
+        j = rng.integers(len(ys)); y, x = ys[j], xs[j]; r = rng.uniform(1.8, 3 + level)
+        g = np.exp(-(((np.arange(h)[:, None] - y) ** 2 + (np.arange(w)[None] - x) ** 2) / (2 * r * r)))[..., None]
+        col = np.array([255, 150, 40]) if i % 3 else np.array([255, 230, 120])
+        f = f + g * col * 0.75 * (a[..., None] > 0.5)
+    return f.clip(0, 255).astype(np.uint8), a
+
+for k, ((x0, y0, x1, y1), L) in SIDE.items():
+    rgb = sheet[y0 - 12:y1 + 12, x0 - 12:x1 + 12]
+    a, _, _ = alpha_of(rgb)
+    if k == 2:  # watermark sparkle next to the jellyfish
+        yy, xx = np.mgrid[:a.shape[0], :a.shape[1]]; a[((xx - (1287 - x0 + 12)) ** 2 + (yy - (703 - y0 + 12)) ** 2) < 26 ** 2] = 0
+    a[a < 0.12] = 0
+    lab, n = ndi.label(a > 0.3); sz = ndi.sum(a > 0.3, lab, range(1, n + 1))     # drop scraps of the neighbouring drawing
+    a = a * ndi.binary_dilation(np.isin(lab, 1 + np.where(sz > 0.03 * sz.max())[0]), iterations=3)
+    yy, xx = np.where(a > 0.5); bx0, bx1, by0, by1 = xx.min(), xx.max(), yy.min(), yy.max()
+    rgb, a = rgb[by0:by1 + 1, bx0:bx1 + 1], a[by0:by1 + 1, bx0:bx1 + 1]
+    sc = L / (bx1 - bx0 + 1); tw, th = round(a.shape[1] * sc), round(a.shape[0] * sc)
+    for s in range(3):
+        r2, a2 = (rgb, a) if s == 0 else damage(rgb, a.copy(), s, 100 + k * 7 + s)
+        arr = np.dstack([r2, (a2 * 255).astype(np.uint8)]).astype(float); al = arr[..., 3:] / 255
+        pm = Image.fromarray(np.dstack([arr[..., :3] * al, arr[..., 3:]]).astype(np.uint8), 'RGBA').resize((tw, th), Image.LANCZOS)
+        p = np.array(pm).astype(float); aa = p[..., 3:] / 255
+        rgb2 = np.where(aa > 0.02, p[..., :3] / np.maximum(aa, 0.02), 0).clip(0, 255)
+        out = np.dstack([rgb2, p[..., 3:]]).astype(np.uint8)
+        Image.fromarray(out, 'RGBA').save(os.path.join(OUT, f'boss{k}_s{s}.png'), optimize=True)
+        if s == 0: spans = [[int(np.where(r[:, 3] > 60)[0].min()), int(np.where(r[:, 3] > 60)[0].max())] if (r[:, 3] > 60).any() else None for r in out]
+    meta[k]['side'] = {'w': tw, 'h': th, 'spans': spans}
+    print('side', k, tw, th)
 
 with open(os.path.join(ROOT, 'js', 'bossdata.js'), 'w') as f:
     f.write('// generated by art/make_bosses.py: sprite size and per-row silhouette spans [left,right] (px, sprite-local) of the intact boss\n')

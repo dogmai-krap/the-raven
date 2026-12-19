@@ -2,6 +2,13 @@
 
 Copyright (c) 2026 ph.d.park@gmail.com. All rights reserved.
 
+## Unreleased
+### Changed
+- Side view: bosses now use real left-facing profiles (`art/boss-src/side.jpg` -> `assets/boss/bossK_sS.png`) instead of the rotated top view, drawn upright. The art has the intact state only; battered / wrecked are synthesised (duller metal, soot, cracks, embers, chunks blown out). Parts (hit points, guns, craters, core glow) and the hull hit-test follow the profile in the side view (`bossView` swaps part offsets, extents and hover height when the view changes); the cockpit keeps the top-view art.
+- Tanks aim, then fire: a reloaded tank waits until its gun points at the player and the shell leaves the muzzle along the barrel. Top view: the turret turns smoothly (no longer snapped to 16 directions). Side view: the gun is no longer baked into the profile; a barrel turns with the aim (`TANK_DATA` in `js/tankdata.js`, from `art/make_tanks.py`).
+### Fixed
+- Tanks no longer spawn on top of each other or drive through each other (top view: a tank turns back when another ground unit is in its way).
+
 ## 2026-12-19 (1.6.0)
 ### Changed
 - Every stage now has its own boss, drawn from new artwork with three damage states (intact / battered / wrecked, picked from the remaining hull): 1 STEEL MANTA, 2 ABYSS ANGLER, 3 STORM MEDUSA, 4 IRON HERMIT, 5 CRIMSON KRAKEN. The same sprites are used in the top view, the side view (world rotated, so the boss faces left) and the cockpit forward view; stages 1 and 2 sheets were rotated 180 degrees to face down. The MK2 re-skins are gone (stages 4-5 have new bosses with their own attack patterns).

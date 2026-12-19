@@ -395,8 +395,9 @@ function applyPixelArt() {
   SPR.saucer = PXART.saucer.map(mk); SPR.saucerS = PXART.saucerS.map(mk);
 }
 // Tanks: five designs drawn from art/tanks-src.jpg by art/make_tanks.py (no national markings). Top view = hull (front down)
-// + turret rotated towards the player (snapped to 16 directions); both images are centred on the turret pivot. Side view =
-// the profile, gun forward (left), wheels on the floor. Sprites are at final screen size, so the ESCALE zoom is undone here.
+// + turret that turns to e.ang; both images are centred on the turret pivot. Side view = the profile without its gun, plus a
+// barrel drawn from the mantlet at e.ang (TANK_DATA: pivot / length / colour). Sprites are at final screen size, so the
+// ESCALE zoom of drawEnemy is undone here. tankMuzzle() gives the barrel tip in sim coordinates: shells leave from there.
 const TANK_N = 5;
 const TANK_IMG = Array.from({ length: TANK_N }, (_, n) => {
   const o = {};
@@ -407,17 +408,30 @@ const TANK_IMG = Array.from({ length: TANK_N }, (_, n) => {
   }
   return o;
 });
+// side view: gun pivot relative to the tank's sim position, in the upright (screen-aligned, ESCALE-undone) frame
+function tankSidePivot(e) { const n = (e.design | 0) % TANK_N, D = TANK_DATA[n], s = TANK_IMG[n].side.img; return [-Math.round(s.width / 2) + D.sx, Math.round(10 * ESCALE) - s.height + D.sy]; }
+function tankMuzzle(e) {
+  const D = TANK_DATA[(e.design | 0) % TANK_N], ca = Math.cos(e.ang), sa = Math.sin(e.ang);
+  if (!SIDE) return [e.x + ca * D.top / ESCALE, e.y + sa * D.top / ESCALE];
+  // upright frame (u right, v down) -> sim: rotate(-90) undone, x = v, y = -u; the barrel's sim direction is e.ang
+  const [u, v] = tankSidePivot(e);
+  return [e.x + v / ESCALE + ca * D.len / ESCALE, e.y - u / ESCALE + sa * D.len / ESCALE];
+}
 function drawTankPx(c, e, f, st) {
-  const T = TANK_IMG[(e.design | 0) % TANK_N], pick = s => (f && s.white) || s.img, ok = s => s.img.complete && s.img.naturalWidth;
+  const n = (e.design | 0) % TANK_N, T = TANK_IMG[n], D = TANK_DATA[n], pick = s => (f && s.white) || s.img, ok = s => s.img.complete && s.img.naturalWidth;
   if (!ok(T.hull) || !ok(T.tur) || !ok(T.side)) return;
   c.save(); c.translate(Math.round(e.x), Math.round(e.y)); c.scale(1 / ESCALE, 1 / ESCALE); // undo drawEnemy's zoom
   if (SIDE) {
     c.rotate(-Math.PI / 2); // upright
-    const s = T.side.img; c.drawImage(pick(T.side), -Math.round(s.width / 2), Math.round(10 * ESCALE) - s.height);
+    const s = T.side.img, [px, py] = tankSidePivot(e), sa = e.ang + Math.PI / 2; // sim angle -> upright-frame angle
+    const tx = px + Math.cos(sa) * D.len, ty = py + Math.sin(sa) * D.len;
+    pline(c, px, py, tx, ty, '#101018', D.w + 2);           // barrel (behind the turret), outlined
+    pline(c, px, py, tx, ty, f ? '#fcfcfc' : D.col, D.w);
+    c.drawImage(pick(T.side), -Math.round(s.width / 2), Math.round(10 * ESCALE) - s.height);
   } else {
-    const h = T.hull.img, t = T.tur.img, a = Math.round(e.ang / (Math.PI / 8)) * (Math.PI / 8);
+    const h = T.hull.img, t = T.tur.img;
     c.drawImage(pick(T.hull), -h.width / 2, -h.height / 2);
-    c.rotate(a); c.drawImage(pick(T.tur), -t.width / 2, -t.height / 2);
+    c.rotate(e.ang); c.drawImage(pick(T.tur), -t.width / 2, -t.height / 2);
   }
   c.restore();
 }

@@ -110,16 +110,18 @@ function drawContact(c, type, sx, sy, pw, ph, obj) {
   }
 }
 // Boss damage overlay, shared by the cockpit contact (cock = true: also a hull bar and blasts while it dies) and the top / side
-// views. (sx, sy) = sprite centre, pw x ph = drawn size. Parts sit at (dx / hw, dy / hh) of the sprite. The artwork itself switches
+// views. (sx, sy) = sprite centre, pw x ph = drawn size. Parts sit at (dx / hw, dy / hh) of the sprite (top view art) or at
+// (su, sv) on the side profile. The artwork itself switches
 // between intact / battered / wrecked; on top of that: a hit flash on the part being shot, a charred crater with embers and smoke
 // where a part was destroyed, smoke and sparks from badly hurt parts, and a pulsing glow on the core once it is exposed.
-function drawBossDamage(c, b, sx, sy, pw, ph, cock) {
+function drawBossDamage(c, b, sx, sy, pw, ph, cock, side) { // side: the upright side-view profile (parts at su, sv)
   const hw = pw / 2, hh = ph / 2, t = G.t, frac = bossHpFrac(b), asp = ph / pw, def = BOSSES[b.stage], rise = 0.6;
   const blob = (u, v, r, col, al = 1) => { c.globalAlpha = al; c.fillStyle = col; c.beginPath(); c.ellipse(Math.round(sx + u * hw), Math.round(sy + v * hh), Math.max(0.8, r * hw), Math.max(0.8, r * hw * asp), 0, 0, Math.PI * 2); c.fill(); c.globalAlpha = 1; };
   const smoke = (u, v, n, k0) => { for (let k = 0; k < n; k++) { const ph0 = ((t * 0.025 + k / n + k0 * 0.31) % 1); blob(u + Math.sin(ph0 * 6 + k0 + k) * 0.1, v - ph0 * rise, 0.05 + ph0 * 0.1, '#303030', 0.7 * (1 - ph0)); } };
   const open = coreOpen(b);
   b.parts.forEach((p, i) => {
-    const u = p.dx / b.hw, v = p.dy / b.hh, r = p.r / b.hw;
+    const S = side ? BOSS_SPR[b.stage].side : BOSS_SPR[b.stage], hx = S.w / 2, hy = S.h / 2;
+    const u = (side ? p.su : p.tdx) / hx, v = (side ? p.sv : p.tdy) / hy, r = p.r / hx;
     if (!p.alive) { // destroyed: charred crater, embers, smoke
       blob(u, v, r * 0.85, '#101010', 0.75); blob(u, v, r * 0.5, '#2a1408');
       if (((t + i * 5) >> 2) & 1) blob(u + 0.04, v - 0.03, r * 0.35, '#fc9838');
@@ -245,7 +247,7 @@ function drawCockpitView(c, x, y, w, h) {
       list.push({ dz, type, pw, ph, obj, sx: cx + (ox - P.x) * k * 0.9 * S + (obj && obj.dying ? ((G.t & 1) * 2 - 1) * 1.5 : 0), sy: hy - 2 + 10 * k * S });
     };
     for (const e of G.enemies) if (!e.dead && !e.ground && e.y < P.y) place(e.x, e.y, e.hw * 2, e.hh * 2, 300, e.type);
-    if (G.boss && G.boss.y != null) place(G.boss.x, G.boss.y, G.boss.hw * 2, G.boss.hh * 2, 600, 'boss' + (G.boss.stage | 0), G.boss);
+    if (G.boss && G.boss.y != null) place(G.boss.x, G.boss.y, BOSS_SPR[G.boss.stage].w, BOSS_SPR[G.boss.stage].h, 600, 'boss' + (G.boss.stage | 0), G.boss);
     for (const b of G.eb) if (b.y < P.y) place(b.x, b.y, 3, 3, 300, 'bullet');
     list.sort((a, b) => b.dz - a.dz);
     for (const o of list) drawContact(c, o.type, o.sx, o.sy, o.pw, o.ph, o.obj);

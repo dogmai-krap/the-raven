@@ -57,7 +57,7 @@ Title -> STAGE intro -> waves (~70 s) -> WARNING -> boss (destroy parts -> core 
 | 4 MAGMA HIVE | Stage 2 background reused (red tint, other seed), tighter waves | IRON HERMIT (hermit crab: 2 claws + 2 shell cannons + core) |
 | 5 OMEGA CITADEL | Stage 3 background reused (purple tint, red planet), final | CRIMSON KRAKEN (final: mechanical octopus, 2 cannons + 2 claws + core) |
 
-`STAGES[i].bg/boss/tint/variant` select background, boss and tint. Boss artwork: `art/boss-src/*.jpg` -> `python3 art/make_bosses.py` -> `assets/boss/*.png` (3 damage states each) + `js/bossdata.js`. Tank artwork: `art/tanks-src.jpg` -> `python3 art/make_tanks.py` -> `assets/tank/*.png`. You start with 6 bombs (max 9).
+`STAGES[i].bg/boss/tint/variant` select background, boss and tint. Boss artwork: `art/boss-src/*.jpg` -> `python3 art/make_bosses.py` -> `assets/boss/*.png` (3 damage states each) + `js/bossdata.js`; side-view profiles from `art/boss-src/side.jpg` (`bossK_sS.png`). Tank artwork: `art/tanks-src.jpg` -> `python3 art/make_tanks.py` -> `assets/tank/*.png` + `js/tankdata.js` (gun geometry). You start with 6 bombs (max 9).
 
 Items: **P** (red = Vulcan spread / blue = Laser focus, colour cycles, same colour levels up), **M** (homing missiles), **B** (bomb), **$** (coin).
 1UP at 100,000 points, then every 200,000.
