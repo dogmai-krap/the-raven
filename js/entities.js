@@ -6,8 +6,8 @@
 const rnd = (a = 1, b) => b === undefined ? Math.random() * a : a + Math.random() * (b - a);
 
 const EDEF = {
-  dart:    { hp: 2,  score: 100,  coins: 1, hw: 7,  hh: 7 },
-  saucer:  { hp: 3,  score: 150,  coins: 1, hw: 8,  hh: 5 },
+  dart:    { hp: 2,  score: 100,  coins: 1, hw: 7,  hh: 9 },
+  saucer:  { hp: 3,  score: 150,  coins: 1, hw: 7,  hh: 9 },
   gunship: { hp: 30, score: 1000, coins: 5, hw: 14, hh: 9, big: true },
   tank:    { hp: 7,  score: 300,  coins: 2, hw: 7,  hh: 10, ground: true },
   polyp:   { hp: 8,  score: 400,  coins: 2, hw: 7,  hh: 7, ground: true },

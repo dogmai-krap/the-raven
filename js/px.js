@@ -397,8 +397,12 @@ function applyPixelArt() {
   // stage-1 fighters (dart) and formation craft (saucer) in the side view: the olive jet from the reference art (art/make_scene.py, markings removed). The image is
   // at final screen size; w / h are divided by ESCALE because drawEnemy zooms enemies by that much.
   const jet = loadImg('assets/scene/jet.png');
-  jet.onload = () => { SPR.dartS[0] = SPR.saucerS[0] = { img: jet, white: whiteImg(jet), dark: tintImg(jet, '#000'), w: jet.width / ESCALE, h: jet.height / ESCALE }; };
+  // top view: the same jet seen from above (art/make_jet_top.py), as long as the side profile, so both views match in design and size
+  const jetT = loadImg('assets/scene/jet_top.png');
+  const imgSpr = im => ({ img: im, white: whiteImg(im), dark: tintImg(im, '#000'), w: im.width / ESCALE, h: im.height / ESCALE });
   SPR.saucer = PXART.saucer.map(mk); SPR.saucerS = PXART.saucerS.map(mk);
+  jet.onload = () => { SPR.dartS[0] = SPR.saucerS[0] = imgSpr(jet); };
+  jetT.onload = () => { SPR.dart[0] = SPR.saucer[0] = imgSpr(jetT); };
 }
 // Tanks: five designs drawn from art/tanks-src.jpg by art/make_tanks.py (no national markings). Top view = hull (front down)
 // + turret that turns to e.ang; both images are centred on the turret pivot. Side view = the profile without its gun, plus a

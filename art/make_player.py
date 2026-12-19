@@ -72,8 +72,10 @@ def wing(pts, m, thick=0.12):
         T(up[0], up[i], up[i + 1], m); T(dn[0], dn[i + 1], dn[i], m)
 
 zc = 0.12
-W = [(2.4, 2.1, zc), (-4.6, 6.8, zc), (-6.3, 6.8, zc), (-5.0, 4.4, zc), (-5.6, 2.1, zc)]
-LE = [(2.4, 2.1, zc + 0.01), (-4.6, 6.8, zc + 0.01), (-4.95, 6.8, zc + 0.01), (1.6, 2.1, zc + 0.01)]
+SPAN = 1.3  # main-wing span stretch (outboard of the root), wider planform than the scale F-22
+span = lambda pts: [(x, 2.1 + (y - 2.1) * SPAN, z) for x, y, z in pts]
+W = span([(2.4, 2.1, zc), (-4.6, 6.8, zc), (-6.3, 6.8, zc), (-5.0, 4.4, zc), (-5.6, 2.1, zc)])
+LE = span([(2.4, 2.1, zc + 0.01), (-4.6, 6.8, zc + 0.01), (-4.95, 6.8, zc + 0.01), (1.6, 2.1, zc + 0.01)])
 H = [(-6.0, 1.7, 0.0), (-8.9, 4.5, 0.0), (-10.1, 4.5, 0.0), (-9.7, 1.6, 0.0)]
 for pts, m in ((W, 'wing'), (LE, 'accent'), (H, 'wing')):
     wing(pts, m, 0.14 if m != 'accent' else 0.16)
@@ -103,7 +105,7 @@ for sd in (1, -1):
 
 # ---- palette / shading ----------------------------------------------------------------------------
 PAL = {
-    'body':   ['#101018', '#1a1b28', '#262838', '#363a52', '#50587a'],
+    'body':   ['#13131c', '#1a1b28', '#262838', '#363a52', '#50587a'],
     'wing':   ['#14141e', '#20222f', '#2c2f42', '#3e4460', '#566088'],
     'spine':  ['#2a2c40', '#3c4260', '#565f88', '#7480b0'],
     'accent': ['#2a2160', '#3d3392', '#5a4ac4', '#8070ec'],
@@ -203,7 +205,7 @@ TOP = np.array([[0, 1, 0], [-1, 0, 0], [0, 0, 1]], float)
 # side view, nose right, seen from the left wing (model -y): view x = model x, view y = -model z, view z = -model y
 SIDEM = np.array([[1, 0, 0], [0, 0, -1.5], [0, -1, 0]], float)
 
-top = render(TOP, 23, 31)
+top = render(TOP, 29, 31)
 side = render(SIDEM, 31, 14, centre=(0, -1))
 turns = []
 for k in range(1, 8):
@@ -221,7 +223,7 @@ data = {
     'player': {'rows': top[0], 'pal': top[1]},
     'playerS': {'rows': side[0], 'pal': side[1]},
     'playerT': {'rows': trows, 'pal': tpal},
-    'nozT': [ppos(TOP, (-9.3, -0.8, 0), 23, 31), ppos(TOP, (-9.3, 0.8, 0), 23, 31)],
+    'nozT': [ppos(TOP, (-9.3, -0.8, 0), 29, 31), ppos(TOP, (-9.3, 0.8, 0), 29, 31)],
     'nozS': ppos(SIDEM, (-9.3, 0, 0), 31, 14, (0, -1)),
 }
 here = os.path.dirname(os.path.abspath(__file__))
