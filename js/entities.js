@@ -23,7 +23,7 @@ function mkEnemy(type, x, y, o = {}) {
   const d = EDEF[type];
   const e = Object.assign({
     type, x, y, t: 0, hp: d.hp * hpScale(), flash: 0, score: d.score, coins: d.coins,
-    ground: !!d.ground, hw: d.hw * ESCALE, hh: d.hh * ESCALE, vx: 0, vy: 0, dead: false
+    ground: !!d.ground, hw: d.hw * ESCALE * topK(type), hh: d.hh * ESCALE * topK(type), vx: 0, vy: 0, dead: false
   }, o);
   G.enemies.push(e); return e;
 }
@@ -206,8 +206,11 @@ function drawUp(c, top, side, x, y, f, flip) {
 // how many of nine hull points (corners, edge midpoints, centre) of a top-view tank at x lie on land
 function tankFoot(x, y) { let n = 0; for (const dx of [-8, 0, 8]) for (const dy of [-13, 0, 13]) if (BG.landAt(x + dx, y + dy)) n++; return n; }
 const PLANE_K = { dart: 1.3, saucer: 1.3, gunship: 1.3 };
+// top view only: the formation fighters (V, swoop line, snaking line) are drawn and hit-tested at 80%, so the tight formations do not overlap
+const TOP_K = { dart: 0.8, saucer: 0.8 };
+function topK(type) { return SIDE ? 1 : (TOP_K[type] || 1); }
 function drawEnemy(c, e) {
-  const k = ESCALE * (PLANE_K[e.type] || 1); // attack planes are drawn 1.3x larger than the other enemies
+  const k = ESCALE * (PLANE_K[e.type] || 1) * topK(e.type); // attack planes are drawn 1.3x larger than the other enemies
   c.save(); c.translate(e.x, e.y); c.scale(k, k); c.translate(-e.x, -e.y);
   drawEnemyBody(c, e);
   c.restore();

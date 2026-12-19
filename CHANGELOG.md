@@ -2,6 +2,10 @@
 
 Copyright (c) 2026 ph.d.park@gmail.com. All rights reserved.
 
+## 2026-12-19 (1.8.2)
+### Changed
+- Top view: the formation fighters (`dart` V and swoop line, `saucer` snaking line) are drawn and hit-tested at 80% (`TOP_K` in `js/entities.js`), so the tight formations no longer overlap. Side view unchanged.
+
 ## 2026-12-19 (1.8.1)
 ### Changed
 - Stage 1 top view: fighters and formation craft use the same olive jet as the side view, seen from above (`python3 art/make_jet_top.py` -> `assets/scene/jet_top.png`), as long as the side profile, so the two views match in design and size (the old wide pixel sprites were ~37 px across, the new planform is 25). Hit boxes follow the slimmer, longer shape.
