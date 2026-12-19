@@ -2,7 +2,7 @@
 
 Copyright (c) 2026 ph.d.park@gmail.com. All rights reserved.
 
-## Unreleased
+## 2026-12-19 (1.8.0)
 ### Changed
 - Stage 1 side view redrawn after the reference art (`art/ref-side.jpg` -> `python3 art/make_scene.py` -> `assets/scene/`): palm islands are pixel-art sprites (jungle mound, curved palms, rocks, sandy beach with foam; large / small, mirrored) instead of the procedural forest hills; the ground height (`floorH`) comes from each island's mound profile (`js/scenedata.js`), so tanks and the floor clamp follow the drawing. Fighters (`dart`) and formation craft (`saucer`) are the olive jet (national markings removed).
 - Clouds (top and side view, stage 1 and the landing scene) are shaded cumulus sprites (small / medium / big) instead of white puffs.
