@@ -2,7 +2,7 @@
 
 Copyright (c) 2026 ph.d.park@gmail.com. All rights reserved.
 
-## Unreleased
+## 2026-12-19 (1.6.0)
 ### Changed
 - Every stage now has its own boss, drawn from new artwork with three damage states (intact / battered / wrecked, picked from the remaining hull): 1 STEEL MANTA, 2 ABYSS ANGLER, 3 STORM MEDUSA, 4 IRON HERMIT, 5 CRIMSON KRAKEN. The same sprites are used in the top view, the side view (world rotated, so the boss faces left) and the cockpit forward view; stages 1 and 2 sheets were rotated 180 degrees to face down. The MK2 re-skins are gone (stages 4-5 have new bosses with their own attack patterns).
 - Boss hit-test uses the sprite silhouette (`inHull`) instead of a rectangle. Exposed cores pulse with a halo. Part craters / smoke / hit flash overlay is shared by all views (`drawBossDamage`).
