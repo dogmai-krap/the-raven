@@ -2,7 +2,7 @@
 
 Copyright (c) 2026 ph.d.park@gmail.com. All rights reserved.
 
-## Unreleased
+## 2026-12-19 (1.7.0)
 ### Changed
 - Side view: bosses now use real left-facing profiles (`art/boss-src/side.jpg` -> `assets/boss/bossK_sS.png`) instead of the rotated top view, drawn upright. The art has the intact state only; battered / wrecked are synthesised (duller metal, soot, cracks, embers, chunks blown out). Parts (hit points, guns, craters, core glow) and the hull hit-test follow the profile in the side view (`bossView` swaps part offsets, extents and hover height when the view changes); the cockpit keeps the top-view art.
 - Tanks aim, then fire: a reloaded tank waits until its gun points at the player and the shell leaves the muzzle along the barrel. Top view: the turret turns smoothly (no longer snapped to 16 directions). Side view: the gun is no longer baked into the profile; a barrel turns with the aim (`TANK_DATA` in `js/tankdata.js`, from `art/make_tanks.py`).
