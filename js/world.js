@@ -90,26 +90,138 @@ function genTiles(s) {
   return T;
 }
 
-// Cloud shapes: 0 = small round puff, 1 = medium row of puffs, 2 = big towering cumulus (side view only: the far backdrop, see drawSkySea).
-function cloudPuffs(cl, r) {
-  if (cl.k === 0) return [[-r * 0.5, 0, r * 0.75], [r * 0.5, 1, r * 0.6]];
-  if (cl.k === 2) {
-    const p = []; for (let i = 0; i < 7; i++) p.push([(i - 3) * r * 1.35, 2 + ((i * 5) % 3), r * 1.1]); // flat base
-    p.push([-r * 1.9, -r * 0.7, r * 1.25], [r * 0.2, -r * 1.35, r * 1.7], [r * 2.3, -r * 0.6, r * 1.3]); // towers
-    return p;
-  }
-  const p = []; for (let i = 0; i < cl.n; i++) p.push([i * 9 - cl.n * 4, (i * 7) % 5, r]);
-  return p;
-}
-// Puffs billow slowly: every puff has its own phase, so its radius breathes and it drifts a pixel or two (period ~10-20 s).
+// Clouds: pixel-art cumulus sprites cut from the stage-1 reference art (art/make_scene.py): 0 = small, 1 = medium,
+// 2 = big towering cumulus (side view: the far backdrop). Drawn at native size, bobbing a pixel now and then.
+const CLOUD_IMG = [0, 1, 2].map(k => loadImg('assets/scene/cloud' + k + '.png'));
 function drawCloud(c, cl, r, t = 0) {
-  const ph = cl.ph || 0, p = cloudPuffs(cl, r).map(([dx, dy, pr], i) => {
-    const a = ph + i * 1.9, big = cl.k === 2 ? 1.5 : 1;
-    return [dx + Math.sin(t * 0.005 + a * 1.3) * 1.6 * big, dy + Math.cos(t * 0.004 + a) * 1.2 * big, pr * (1 + Math.sin(t * 0.008 + a * 2.1) * 0.1 * big)];
-  });
-  for (const [dx, dy, pr] of p) pcircle(c, cl.x + dx, cl.y + dy + 2, pr, '#bcbcbc');
-  for (const [dx, dy, pr] of p) pcircle(c, cl.x + dx, cl.y + dy, pr, '#fcfcfc');
+  const img = CLOUD_IMG[cl.k | 0]; if (!img.complete || !img.naturalWidth) return;
+  const bob = Math.round(Math.sin(t * 0.004 + (cl.ph || 0)));
+  c.drawImage(img, Math.round(cl.x - img.width / 2), Math.round(cl.y - img.height / 2) + bob);
 }
+// Stage-1 side view: palm islands (sprites + ground profiles from js/scenedata.js). The coast is cut into ISL_SEG-wide
+// segments; most hold one island (large or small, maybe mirrored) at a seeded offset. The sprite's bottom row sits ISL_BASE
+// above the screen bottom, so the ground height there is ISL_BASE + the mound profile; floorH <= 12 means open water.
+const ISL_SEG = 360, ISL_BASE = 3, ISL_IMG = [0, 1].map(k => loadImg('assets/scene/island' + k + '.png'));
+
+// ---- Stage-1 top view: coral coast drawn per pixel ------------------------------------------------
+// One continuous height field (tile units, fy = world row counted upward) drives everything: deep sea with wave dashes,
+// turquoise shallows graded toward the shore, a broken foam line, wet / dry sand, and jungle carpeted with palm crowns
+// (plus a few shoreline boulders). tileAt / landAt sample the same field, so tanks drive exactly where land is drawn.
+// The picture is cached in 240x128 chunks, built a few rows per frame ahead of the scroll so phones do not hitch.
+const COAST_CH = 128, COAST_LAND = 0.6;
+function coastField(fx, fy, s) {
+  const sea = fy < 40 ? (40 - fy) * 0.02 : 0; // open sea around the carrier at the start
+  return fbm(fx * 0.22, fy * 0.11, s) + Math.abs(fx - 7.5) * 0.025 - sea + (vnoise(fx * 1.4, fy * 1.4, s + 11) - 0.5) * 0.035;
+}
+const COAST_RGB = {
+  deep: [[16, 52, 140], [22, 66, 164], [28, 82, 184]], trough: [12, 40, 116], wave: [84, 146, 228], crest: [176, 214, 248],
+  shal: [[34, 108, 196], [40, 146, 210], [52, 184, 214], [100, 218, 214]], foam: [232, 248, 246],
+  wet: [210, 184, 128], sand: [240, 220, 166], sandD: [214, 186, 124], sandL: [252, 240, 204],
+  jung: [22, 76, 28], jungD: [12, 50, 18],
+};
+// palm crowns seen from above: fronds radiating from a brown crown, lit from the top left; 4 variants
+const PALM_IMG = (() => {
+  const out = [];
+  for (let v = 0; v < 4; v++) {
+    const n = 15 + (v & 1) * 2, cv = newCanvas(n, n), x = cv.getContext('2d'), R = mulberry(500 + v * 31), o = (n - 1) / 2;
+    const px = (i, j, col) => { x.fillStyle = col; x.fillRect(Math.round(i), Math.round(j), 1, 1); };
+    const fronds = 7 + (v % 2), a0 = R() * 6.28;
+    for (let f = 0; f < fronds; f++) {
+      const a = a0 + f * 6.283 / fronds + (R() - 0.5) * 0.5, L = o - 0.5 - R() * 1.2, cs = Math.cos(a), sn = Math.sin(a);
+      const lit = cs * -0.7 + sn * -0.7 > 0.2 ? 2 : cs * -0.7 + sn * -0.7 < -0.4 ? 0 : 1;
+      for (let t = 1; t <= L; t += 0.5) {
+        const bend = t * t * 0.03, cx = o + cs * t - sn * bend, cy = o + sn * t + cs * bend, w = t < L - 1.5 ? 1.2 : 0.6;
+        px(cx - sn * w, cy + cs * w, '#0c3c12'); px(cx + sn * w, cy - cs * w, lit ? '#2c8a2c' : '#18601c');
+        px(cx, cy, ['#2a8030', '#4cba3e', '#8ae052'][lit]);
+      }
+    }
+    px(o, o, '#6a4a1e'); px(o - 1, o, '#8a6a2a'); px(o, o - 1, '#a88a3a');
+    out.push({ img: cv, sh: tintImg(cv, '#06200a'), n });
+  }
+  return out;
+})();
+const COAST = {
+  chunks: new Map(), seed: -1,
+  reset(seed) { this.chunks.clear(); this.seed = seed; },
+  // build up to `rows` more rows of chunk k (all of it when rows = Infinity); returns the chunk
+  build(k, rows) {
+    let ch = this.chunks.get(k);
+    if (!ch) {
+      const cv = newCanvas(W, COAST_CH), x = cv.getContext('2d');
+      ch = { cv, x, im: x.createImageData(W, COAST_CH), row: 0, done: false };
+      this.chunks.set(k, ch);
+      for (const kk of this.chunks.keys()) if (kk < k - 3 || kk > k + 3) this.chunks.delete(kk);
+    }
+    if (ch.done) return ch;
+    const s = this.seed, d = ch.im.data, C = COAST_RGB, top = (k + 1) * COAST_CH;
+    const end = Math.min(COAST_CH, ch.row + rows);
+    for (let j = ch.row; j < end; j++) {
+      const wy = top - 1 - j, fy = (wy + 0.5) / TS;
+      for (let i = 0; i < W; i++) {
+        const fx = (i + 0.5) / TS, v = coastField(fx, fy, s), q = BAYER4[(wy & 3) * 4 + (i & 3)] / 16, o = (j * W + i) * 4;
+        let c;
+        if (v < 0.5) {
+          const lv = Math.min(2, Math.max(0, Math.floor((v - 0.32) / 0.06 + q)));
+          c = C.deep[lv];
+          const n = vnoise(i * 0.22, wy * 0.95, s + 21);
+          if (n > 0.91) c = C.crest; else if (n > 0.83) c = C.wave; else if (n < 0.1) c = C.trough;
+        } else if (v < COAST_LAND) {
+          const t = (v - 0.5) / (COAST_LAND - 0.5);
+          c = C.shal[Math.min(3, Math.floor(t * 3.6 + q * 0.9))];
+          if (t > 0.92 && vnoise(i * 0.45, wy * 0.45, s + 31) > 0.4) c = C.foam;
+          else if (t < 0.5 && vnoise(i * 0.22, wy * 0.95, s + 21) > 0.88) c = C.wave;
+        } else if (v < 0.645 + (vnoise(i * 0.3, wy * 0.3, s + 41) - 0.5) * 0.03) {
+          if (v < 0.606) c = C.wet;
+          else { const h = hash2(i, wy, s + 3); c = h < 0.08 ? C.sandD : h > 0.95 ? C.sandL : C.sand; }
+        } else c = vnoise(i * 0.35, wy * 0.35, s + 51) + q * 0.2 < 0.42 ? C.jungD : C.jung;
+        d[o] = c[0]; d[o + 1] = c[1]; d[o + 2] = c[2]; d[o + 3] = 255;
+      }
+    }
+    ch.row = end;
+    if (end < COAST_CH) return ch;
+    ch.x.putImageData(ch.im, 0, 0); ch.im = null; ch.done = true;
+    // decorations: world-anchored jittered grids, so items straddling a chunk edge match up on both sides
+    const at = (wx, wy) => coastField(wx / TS, wy / TS, s), put = (img, wx, wy) => ch.x.drawImage(img, Math.round(wx - img.width / 2), Math.round(top - 1 - wy - img.height / 2));
+    const G8 = 10, list = [];
+    for (let gy = Math.floor((top - COAST_CH - 10) / G8); gy <= Math.ceil((top + 10) / G8); gy++)
+      for (let gx = -1; gx <= W / G8 + 1; gx++) {
+        const wx = gx * G8 + hash2(gx, gy, s + 61) * G8, wy = gy * G8 + hash2(gx, gy, s + 62) * G8, v = at(wx, wy);
+        if (v > 0.655) list.push({ wx, wy, p: PALM_IMG[hash2(gx, gy, s + 63) * 4 | 0] });
+      }
+    for (let gy = Math.floor((top - COAST_CH - 10) / 20); gy <= Math.ceil((top + 10) / 20); gy++)
+      for (let gx = -1; gx <= W / 20 + 1; gx++) { // boulders on the shoreline
+        if (hash2(gx, gy, s + 71) > 0.16) continue;
+        const wx = gx * 20 + hash2(gx, gy, s + 72) * 20, wy = gy * 20 + hash2(gx, gy, s + 73) * 20, v = at(wx, wy);
+        if (v > 0.565 && v < 0.605) for (let b = 0; b < 3; b++) {
+          const bx = Math.round(wx + (hash2(gx, gy, b) - 0.5) * 8), by = Math.round(top - 1 - wy + (hash2(gy, gx, b) - 0.5) * 6), r = 1.5 + hash2(gx + b, gy, 9) * 1.6;
+          pcircle(ch.x, bx + 1, by + 1, r, '#1a3c5c'); pcircle(ch.x, bx, by, r, '#6c6458'); pcircle(ch.x, bx - 0.6, by - 0.6, r * 0.55, '#a89c8a');
+        }
+      }
+    list.sort((a, b) => b.wy - a.wy);
+    for (const e of list) put(e.p.sh, e.wx + 2, e.wy - 2);
+    for (const e of list) put(e.p.img, e.wx, e.wy);
+    return ch;
+  },
+  draw(c, scroll, t) {
+    if (this.seed !== BG.seed) this.reset(BG.seed);
+    const k0 = Math.floor(scroll / COAST_CH), k1 = Math.floor((scroll + H) / COAST_CH);
+    for (let k = k0; k <= k1; k++) {
+      const ch = this.build(k, Infinity);
+      c.drawImage(ch.cv, 0, Math.round(H - ((k + 1) * COAST_CH - scroll)));
+    }
+    this.build(k1 + 1, 12); // spread the next chunk over the frames before it scrolls in
+    // sun glints on open water
+    const r0 = Math.floor(scroll / TS);
+    for (let r = r0; r <= r0 + Math.ceil(H / TS) + 1; r++) for (let col = 0; col < 15; col++) {
+      const h = hash2(col, r, 77);
+      if (h >= 0.16 || (((t >> 3) + (h * 100 | 0)) % 9) >= 3) continue;
+      const gx = col * TS + (hash2(col, r, 5) * 12 | 0) + 2, gwy = r * TS + (hash2(col, r, 6) * 12 | 0) + 2;
+      if (coastField(gx / TS, gwy / TS, this.seed) > 0.5) continue;
+      const gy = Math.round(H - (gwy - scroll));
+      c.fillStyle = '#b8f8ff'; c.fillRect(gx, gy, 2, 1); c.fillStyle = '#fcfcfc'; c.fillRect(gx + 1, gy, 1, 1);
+    }
+  },
+};
 const BG = {
   stage: 0, scroll: 0, speed: 0.6, tiles: null, t: 0, seed: 0, clouds: [], stars: [], motes: [], birds: [],
   setStage(s, variant = 0) {
@@ -131,11 +243,10 @@ const BG = {
   },
   tileAt(c, r) {
     const s = this.seed;
-    if (this.stage === 0) {
-      const v = fbm(c * 0.22, r * 0.11, s) + Math.abs(c - 7) * 0.025;
-      const sea = r < 40 ? (40 - r) * 0.02 : 0; // open sea around the carrier at the start
-      if (v - sea > 0.6) { const f = fbm(c * 0.4, r * 0.3, s + 5); return f > 0.62 ? 'tree' : (v > 0.64 ? 'grass' : 'sand'); }
-      if (v - sea > 0.54) return 'shallow';
+    if (this.stage === 0) { // the tile's centre sample of the coast field (see COAST)
+      const v = coastField(c + 0.5, r + 0.5, s);
+      if (v > COAST_LAND) return v > 0.645 ? 'grass' : 'sand';
+      if (v > 0.54) return 'shallow';
       return 'water' + ((this.t >> 4) & 1);
     }
     if (this.stage === 1) {
@@ -173,6 +284,7 @@ const BG = {
   // Is sim point (x, y) on solid ground (top view)? Stage 1 water / shallows are not.
   landAt(x, y) {
     if (x < 0 || x >= W) return false;
+    if (this.stage === 0) return coastField(x / TS, (H + this.scroll - y) / TS, this.seed) > COAST_LAND;
     return this.isGround(this.tileAt(Math.floor(x / TS), Math.ceil((H + this.scroll - y) / TS) - 1));
   },
   // Where a ground unit can enter: a ground tile on one of the two rows just above the screen (top view), or the floor
@@ -190,7 +302,7 @@ const BG = {
     for (let k = 0; k < 2; k++) {
       const r = this.spawnRow() + k, cand = [];
       const y = H - ((r * TS + 8) - this.scroll);
-      for (let c = 0; c < 15; c++) if ([-1, 0, 1].every(o => this.isGround(this.tileAt(c, r + o))) && free({ x: c * TS + 8, y })) cand.push(c); // hull is ~2 tiles long
+      for (let c = 0; c < 15; c++) if ((this.stage === 0 ? tankFoot(c * TS + 8, y) === 9 : [-1, 0, 1].every(o => this.isGround(this.tileAt(c, r + o)))) && free({ x: c * TS + 8, y })) cand.push(c); // whole hull (~2 tiles long) on land
       if (cand.length) return { x: cand[Math.random() * cand.length | 0] * TS + 8, y };
     }
     return null;
@@ -201,6 +313,7 @@ const BG = {
       drawNebula(c, this.scroll, 0.35);
       drawStars(c, this.stars, this.t);
     }
+    if (this.stage === 0) { COAST.draw(c, this.scroll, this.t); return; }
     const r0 = Math.floor(this.scroll / TS), rows = Math.ceil(H / TS) + 1;
     for (let k = 0; k <= rows; k++) {
       const r = r0 + k, sy = Math.round(H - (r * TS - this.scroll) - TS);
@@ -247,12 +360,18 @@ const BG = {
     for (const s of this.stars) { s.x -= [0.25, 0.6, 1.3][s.l]; if (s.x < 0) { s.x = SW; s.y = Math.random() * SH; } }
     for (const m of this.motes) { m.x -= this.speed * 2.2; m.y += Math.sin(this.t * 0.02 + m.p) * 0.3; if (m.x < 0) { m.x = SW; m.y = Math.random() * SH; } }
   },
+  islandAt(seg) {
+    const s = this.seed;
+    if ((seg + 1) * ISL_SEG < 900 || hash2(seg, 11, s) > 0.72) return null; // open sea around the carrier / gaps between islands
+    const k = hash2(seg, 12, s) < 0.4 ? 1 : 0, I = ISLANDS[k];
+    return { k, I, x0: seg * ISL_SEG + Math.floor(hash2(seg, 13, s) * (ISL_SEG - I.w)), flip: hash2(seg, 14, s) < 0.5 };
+  },
   floorH(wx) {
     const s = this.seed;
     if (this.stage === 0) {
-      if (wx < 900) return 12; // open sea around the carrier
-      const v = fbm(wx * 0.008, 3.3, s);
-      return v > 0.55 ? Math.min(44, 12 + Math.round((v - 0.55) * 160)) : 12;
+      const il = this.islandAt(Math.floor(wx / ISL_SEG)); if (!il) return 12;
+      const col = Math.floor(wx - il.x0); if (col < 0 || col >= il.I.w) return 12;
+      return Math.max(12, ISL_BASE + il.I.top[il.flip ? il.I.w - 1 - col : col]);
     }
     if (this.flat || wx < 900) return this.stage === 1 ? 14 : 12; // flat ground / open space around the carrier
     if (this.stage === 1) return 14 + Math.round(fbm(wx * 0.02, 1.5, s) * 30);
@@ -269,23 +388,16 @@ const BG = {
   drawSide(c, sc = this.scroll) {
     if (this.stage === 0) {
       drawSkySea(c, sc, this.t);
-      drawHills(c, sc, wx => this.floorH(wx), this.seed);
-      for (let sx = 0; sx < SW; sx += 2) {
-        const wx = sc + sx, h = this.floorH(wx);
-        if (h <= 12) continue;
-        const top = SH - h;
-        c.fillStyle = '#fce4a0'; c.fillRect(sx, SH - 16, 2, 4);
-        const b = Math.floor(wx / 40);
-        if (Math.floor(wx) % 40 < 2 && hash2(b, 2, this.seed) < 0.5 && h > 22) { // palm tree
-          c.fillStyle = '#ac7c00'; c.fillRect(sx, top - 12, 2, 12);
-          c.fillStyle = '#005800'; c.fillRect(sx - 6, top - 14, 14, 2); c.fillRect(sx - 4, top - 16, 10, 2);
-          c.fillStyle = '#58d854'; c.fillRect(sx - 5, top - 15, 4, 1); c.fillRect(sx + 3, top - 15, 4, 1);
-        }
-      }
-      // breaking surf in front
+      // breaking surf in front, then the islands (their foam laps over it)
       c.fillStyle = '#3c78f8'; c.fillRect(0, SH - 12, SW, 12);
       c.fillStyle = '#fcfcfc';
       for (let k = 0; k < 14; k++) { const x = ((k * 29 - sc * 1.0) % SW + SW) % SW; c.fillRect(x | 0, SH - 12 + (k % 3) * 4, 5, 1); }
+      for (let seg = Math.floor(sc / ISL_SEG); seg * ISL_SEG < sc + SW; seg++) {
+        const il = this.islandAt(seg), img = il && ISL_IMG[il.k]; if (!il || !img.complete || !img.naturalWidth) continue;
+        const x = Math.round(il.x0 - sc), y = SH - ISL_BASE - il.I.h;
+        if (il.flip) { c.save(); c.translate(x + il.I.w, y); c.scale(-1, 1); c.drawImage(img, 0, 0); c.restore(); }
+        else c.drawImage(img, x, y);
+      }
     } else if (this.stage === 1) {
       c.fillStyle = '#300030'; c.fillRect(0, 0, SW, SH);
       const px = sc * 0.3, o = px % 16;

@@ -2,6 +2,18 @@
 
 Copyright (c) 2026 ph.d.park@gmail.com. All rights reserved.
 
+## Unreleased
+### Changed
+- Stage 1 side view redrawn after the reference art (`art/ref-side.jpg` -> `python3 art/make_scene.py` -> `assets/scene/`): palm islands are pixel-art sprites (jungle mound, curved palms, rocks, sandy beach with foam; large / small, mirrored) instead of the procedural forest hills; the ground height (`floorH`) comes from each island's mound profile (`js/scenedata.js`), so tanks and the floor clamp follow the drawing. Fighters (`dart`) and formation craft (`saucer`) are the olive jet (national markings removed).
+- Clouds (top and side view, stage 1 and the landing scene) are shaded cumulus sprites (small / medium / big) instead of white puffs.
+- Stage 1 top view redrawn after a reference screenshot: instead of 16px tiles the coast is drawn per pixel from one height field (deep sea with short wave dashes and glints, turquoise shallows graded toward the shore, broken foam line, wet / dry sand, jungle carpeted with shaded palm crowns, boulders on the shoreline), cached in 128-row chunks built a few rows per frame ahead of the scroll. `tileAt` / `landAt` sample the same field.
+- Player jet redesigned F-22-style in a raven paint scheme (gloss black, blue-violet sheen on leading edges, fin tips and chines, gold canopy): rendered from a low-poly model (`python3 art/make_player.py` -> `js/playerdata.js`) for the top view, side profile and the 7 U-turn frames. Engine flames moved to the new nozzles.
+- Aircraft carrier redrawn after the stage-1 top-view reference. Top view: riveted grey deck in large panels, dark frame with equipment galleries and sponsons, two full-length yellow lines, white dashed centreline, arresting wires with sheave posts, a deck-edge elevator, and a long island superstructure on a sponson off the port edge (bridge windows, phased-array panel, funnel, radome, turning radar, beacon) casting a shadow on the deck; churned V wake and bow wave. The static deck is prerendered once. Side view: banded hull with hangar openings, portholes, sponsons, boot-topping above the red antifouling, catwalk rail and antennas, a large '07', and a taller island (base block, bridge tier with windows, funnel, lattice mast with yardarms, radar and beacon).
+- Attack planes (fighters, formation craft, gunships) are drawn 1.3x larger, with matching hit boxes.
+- Failed take-off: rolling off the bow below flying speed no longer banks around for another pass; the jet drops nose-first into the sea with a splash, then a new one comes up on the elevator (no life lost).
+### Fixed
+- Top view: tanks keep the whole hull on land as the curving coastline scrolls past (spawn needs all 9 hull points on land; a tank edges back onto firm ground if part of it is over water).
+
 ## 2026-12-19 (1.7.0)
 ### Changed
 - Side view: bosses now use real left-facing profiles (`art/boss-src/side.jpg` -> `assets/boss/bossK_sS.png`) instead of the rotated top view, drawn upright. The art has the intact state only; battered / wrecked are synthesised (duller metal, soot, cracks, embers, chunks blown out). Parts (hit points, guns, craters, core glow) and the hull hit-test follow the profile in the side view (`bossView` swaps part offsets, extents and hover height when the view changes); the cockpit keeps the top-view art.

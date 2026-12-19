@@ -185,26 +185,6 @@ function drawRidge(c, kind, off, horizon) {
   const img = stripImg(kind); let x = -(((off % 1024) + 1024) % 1024);
   for (; x < SW; x += 1024) c.drawImage(img, Math.round(x), horizon - img.height);
 }
-// Foreground forest hills (the terrain the player flies over): 256px world chunks, drawn bottom-aligned.
-const HILL_H = 48, HILL_CACHE = new Map();
-function hillChunk(k, floorH, seed) {
-  const key = seed + ':' + k; let cv = HILL_CACHE.get(key); if (cv) return cv;
-  cv = newCanvas(256, HILL_H); const x = cv.getContext('2d'), im = x.createImageData(256, HILL_H), d = im.data;
-  for (let i = 0; i < 256; i++) {
-    const wx = k * 256 + i, h = floorH(wx); if (h <= 12) continue;
-    const ht = Math.min(HILL_H, h), slope = floorH(wx + 2) - floorH(wx - 2);
-    for (let j = 0; j < ht; j++) {
-      const y = HILL_H - ht + j, t = j / ht, q = BAYER4[(y & 3) * 4 + (i & 3)] / 16 - 0.5;
-      const n = vnoise(wx / 3, y / 3, seed) * 0.85 + vnoise(wx / 1.4, y / 1.4, seed + 3) * 0.15 + (1 - t) * 0.2 + (slope < 0 ? 0.08 : -0.06) + q * 0.16;
-      const c = forestRGB(n), o = (y * 256 + i) * 4; d[o] = c[0]; d[o + 1] = c[1]; d[o + 2] = c[2]; d[o + 3] = 255;
-    }
-  }
-  x.putImageData(im, 0, 0); HILL_CACHE.set(key, cv); return cv;
-}
-function drawHills(c, sc, floorH, seed) {
-  for (let k = Math.floor(sc / 256); k * 256 < sc + SW; k++) c.drawImage(hillChunk(k, floorH, seed), Math.round(k * 256 - sc), SH - HILL_H);
-}
-
 // Side-view terrain column: colour ramp by depth from the surface, with a dithered row at each band edge.
 // edge = y of the surface, len = column height, up = true when the surface is the column's bottom (ceilings).
 function shadeColumn(c, sx, edge, len, ramp, up, step = 6) {

@@ -188,89 +188,160 @@ const TAKEOFF_V = 2.2, LAUNCH_MAX_V = 3.2;
 const LAUNCH_ACC = 1.05 * TAKEOFF_V * TAKEOFF_V / (2 * (CARR_LEN * 0.8 - ELEV)); // liftoff speed at ~4/5 of the deck, then +5% acceleration
 const CAM_D = 150, TURN_T = 85; // deck scrolls once the plane is past CAM_D; TURN_T = frames of the go-around bank
 
+// Top view after the stage-1 reference art: a riveted grey deck in big panels, dark frame with equipment galleries and
+// sponsons, two full-length yellow lines, white dashed centreline, wires with end posts, a deck-edge elevator and a long
+// island superstructure on a sponson off the port edge. The static deck is prerendered once (CARR_TOP); lights, beacon,
+// radar, wake and the centre elevator are drawn live. Canvas x = CT_X + offset from the centreline, y = 0 at the bow.
+const CT_X = 44, CT_HW = 26, CT_ISL = [CARR_LEN - 196, CARR_LEN - 132]; // island fore / aft ends (from the bow)
+let CARR_TOP = null;
+function carrierTopImg() {
+  if (CARR_TOP) return CARR_TOP;
+  const cv = newCanvas(CT_X * 2, CARR_LEN + 4), x = cv.getContext('2d'), L = CARR_LEN;
+  const R = (col, a, y, w, h) => { x.fillStyle = col; x.fillRect(CT_X + a, y, w, h); };
+  const hwAt = y => Math.min(CT_HW, y < 7 ? 19 + y : L - y < 5 ? 21 + (L - y) : CT_HW); // chamfered bow / stern corners
+  for (let y = 0; y <= L; y++) { // frame + galleries + deck surface
+    const hw = hwAt(y);
+    R('#24272f', -hw, y, hw * 2, 1);
+    R('#454955', -hw + 1, y, hw * 2 - 2, 1);
+    if (hw > 6) R('#5a5e6a', -hw + 3, y, hw * 2 - 6, 1);
+  }
+  const PX = [-23, -8, 8, 23];                       // panel columns
+  for (let py = 4, row = 0; py < L - 2; py += 22, row++) for (let k = 0; k < 3; k++) {
+    const a = PX[k] + 1, b = PX[k + 1], y0 = py + 1, y1 = Math.min(L - 3, py + 22), v = hash2(k, row, 17);
+    const col = v < 0.3 ? '#6a6e7a' : v < 0.75 ? '#70747f' : '#777b86';
+    for (let y = y0; y < y1; y++) { const hw = hwAt(y) - 3; const l = Math.max(a, -hw), r = Math.min(b, hw); if (r > l) R(col, l, y, r - l, 1); }
+    R('#7f838e', a, y0, b - a, 1);                    // lit top seam
+    for (const [rx, ry] of [[a + 1, y0 + 1], [b - 2, y0 + 1], [a + 1, y1 - 2], [b - 2, y1 - 2]]) if (Math.abs(rx) < hwAt(ry) - 3) R('#8c909b', rx, ry, 1, 1); // rivets
+    for (let n = 0; n < 5; n++) { const sx = a + 1 + (hash2(k, row, n) * (b - a - 2) | 0), sy = y0 + 2 + (hash2(row, k, n) * (y1 - y0 - 4) | 0); R(n & 1 ? '#646873' : '#7a7e89', sx, sy, 1, 1); } // wear
+  }
+  for (let y = 4; y < L - 2; y += 22) R('#4e525d', -22, y, 44, 1); // transverse seams
+  for (const sx of [-8, 8]) R('#565a65', sx, 4, 1, L - 7);           // longitudinal seams
+  for (let y = 9; y < L - 6; y += 8) { // gallery details: vents, boxes, rails
+    const h = hash2(y, 3, 5); R('#353842', -25, y, 2, 3); R('#353842', 23, y + 4, 2, 3);
+    if (h < 0.35) { R('#8a8e98', -25, y, 1, 1); R('#8a8e98', 24, y + 4, 1, 1); }
+  }
+  for (const [sy, side, len] of [[40, 1, 14], [96, 1, 10], [150, -1, 12], [230, 1, 16], [292, -1, 10], [312, 1, 12]]) { // sponsons
+    const ax = side > 0 ? CT_HW : -CT_HW - 3;
+    R('#24272f', ax, sy - 1, 3, len + 2); R('#4c505c', ax + (side > 0 ? 0 : 1), sy, 2, len); R('#6c707c', ax + (side > 0 ? 0 : 1), sy, 2, 1);
+    R('#2a2d36', ax + (side > 0 ? 0 : 1), sy + 3, 2, 2);
+  }
+  R('#a8acb8', -19, 0, 38, 1); R('#8c909c', -20, 1, 1, 6); R('#8c909c', 19, 1, 1, 6); // lit bow edge
+  R('#fcd800', -16, 10, 1, L - 16); R('#fcd800', 15, 10, 1, L - 16);               // yellow edge lines
+  R('#c8a800', -16, 10, 1, 1); R('#c8a800', 15, 10, 1, 1);
+  for (let y = 24; y < L - 8; y += 12) R('#eceef4', -1, y, 2, 6);                  // centreline dashes
+  x.save(); x.translate(CT_X - 5, 34); text(x, '07', 0, 0, '#e8eaf0'); x.restore();
+  // deck-edge elevator (port, ahead of the island), outlined with yellow hazard corners
+  const ey = CT_ISL[0] - 30;
+  R('#2c2f38', -23, ey, 16, 20); R('#666a76', -22, ey + 1, 14, 18); R('#5e626e', -22, ey + 10, 14, 1);
+  for (const [a, b, w, h] of [[-22, ey + 1, 4, 1], [-22, ey + 1, 1, 4], [-12, ey + 1, 4, 1], [-9, ey + 1, 1, 4], [-22, ey + 18, 4, 1], [-22, ey + 15, 1, 4], [-12, ey + 18, 4, 1], [-9, ey + 15, 1, 4]]) R('#fcd800', a, b, w, h);
+  // arresting wires: cable between the yellow lines, sheave posts outside them
+  for (const w of WIRES) { const y = L - w; R('#16181e', -19, y, 38, 1); for (const px of [-21, 19]) { R('#16181e', px, y - 1, 3, 3); R('#9a9ea8', px + 1, y - 1, 1, 1); } }
+  // island superstructure on its sponson off the port edge, shadow cast onto the deck
+  const [i0, i1] = CT_ISL, ix0 = -36, ix1 = -22;
+  x.globalAlpha = 0.35; R('#000818', ix1, i0 + 4, 7, i1 - i0 - 2); x.globalAlpha = 1;
+  R('#24272f', ix0 + 1, i0 - 2, ix1 - ix0 + 2, i1 - i0 + 5); R('#4a4e5a', ix0 + 2, i0 - 1, ix1 - ix0, i1 - i0 + 3); // sponson
+  for (let y = i0; y < i1; y++) { // hull of the island: tapered fore and aft, lit from the left
+    const f = Math.min(1, (y - i0) / 8, (i1 - y) / 6), a = Math.round(ix0 + 4 + (1 - f) * 3), b = Math.round(ix1 - 1 - (1 - f) * 3);
+    R('#2a2d36', a - 1, y, b - a + 2, 1); R('#aeb2be', a, y, b - a, 1); R('#c8ccd6', a, y, 2, 1); R('#878b97', b - 2, y, 2, 1);
+  }
+  const bx = ix0 + 6;
+  R('#2a2d36', bx - 1, i0 + 3, 9, 4); R('#9ea2ae', bx, i0 + 4, 7, 2);                                                  // forward platform
+  R('#2a2d36', bx - 1, i0 + 7, 9, 14); R('#d4d8e2', bx, i0 + 8, 7, 12); R('#1c2c4c', bx, i0 + 8, 7, 2); R('#5c8cc8', bx + 1, i0 + 8, 2, 1); R('#5c8cc8', bx + 4, i0 + 8, 1, 1); // bridge + windows
+  R('#9ea2ae', bx + 5, i0 + 10, 2, 10); R('#2a2d36', bx + 1, i0 + 13, 4, 4); R('#3c4a6a', bx + 2, i0 + 14, 2, 2);         // phased-array panel
+  R('#2a2d36', bx + 1, i0 + 21, 5, 2);
+  R('#2a2d36', bx, i0 + 23, 7, 9); R('#7a7e8a', bx + 1, i0 + 24, 5, 7); R('#16181e', bx + 2, i0 + 26, 3, 3);   // funnel
+  R('#c0c4ce', bx + 1, i0 + 35, 5, 12); R('#e4e8f0', bx + 1, i0 + 35, 5, 1); R('#8c909c', bx + 5, i0 + 36, 1, 11); // aft block
+  pcircle(x, CT_X + bx + 3.5, i0 + 52, 2.4, '#2a2d36'); pcircle(x, CT_X + bx + 3.5, i0 + 52, 1.8, '#eef0f6');     // radome
+  x.fillStyle = '#5c606c'; x.fillRect(CT_X + bx + 3, i0 + 52, 2, 1);
+  return (CARR_TOP = cv);
+}
 function drawCarrierTop(c, off, elevP) {
   const cx = W / 2, y0 = Math.round(H - 10 - CARR_LEN + off), y1 = Math.round(H - 10 + off), t = G.t, env = STAGES[G.stage].bg;
   if (env === 2) for (const sx of [-12, 12]) { // orbital station: stern thrusters instead of a wake
     const fl = 6 + ((t >> 1) & 3) * 2; drawGlow(c, cx + sx, y1 + 6, 16, '#5aa0ff', 0.6);
     c.fillStyle = '#9cd0ff'; c.fillRect(cx + sx - 2, y1 + 2, 4, fl); c.fillStyle = '#fcfcfc'; c.fillRect(cx + sx - 1, y1 + 2, 2, fl >> 1);
   }
-  if (env === 0) for (let k = 0; k < 8; k++) { // wake
-    c.fillStyle = k & 1 ? '#b8f8f8' : '#fcfcfc';
-    const w = 18 + k * 6, o = ((t >> 2) + k) % 3;
-    c.fillRect(cx - w / 2, y1 + 2 + k * 5 + o, 4, 2); c.fillRect(cx + w / 2 - 4, y1 + 2 + k * 5 + o, 4, 2);
-  }
-  const bowHw = y => y - y0 < 6 ? 20 + (y - y0) : 26; // squared-off flight-deck end with chamfered corners
-  c.globalAlpha = 0.3; c.fillStyle = '#001040'; // hull shadow on the water
-  for (let y = y0; y <= y1; y += 1) { const hw = bowHw(y); c.fillRect(cx - hw + 7, y + 5, hw * 2, 1); }
-  c.globalAlpha = 1;
-  for (let y = y0; y <= y1; y++) {
-    const hw = bowHw(y);
-    c.fillStyle = '#3c404c'; c.fillRect(cx - hw, y, hw * 2, 1);
-    if (hw > 3) {
-      c.fillStyle = '#6c7084'; c.fillRect(cx - hw + 2, y, hw * 2 - 4, 1);
-      if (hw > 8) { c.fillStyle = '#7c8094'; c.fillRect(cx - hw + 5, y, hw * 2 - 10, 1); }
-      if (hw > 14) { c.fillStyle = '#8c90a4'; c.fillRect(cx - 9, y, 18, 1); }
-      c.fillStyle = '#9498ac'; c.fillRect(cx - hw + 3 + ((y * 7) % (hw * 2 - 6)), y, 1, 1); // worn-deck speckle
-      c.fillStyle = '#505466'; c.fillRect(cx + hw - 3, y, 1, 1);
+  if (env === 0) { // churned wake spreading behind the stern, bow wave along the hull
+    for (let k = 0; k < 26; k++) {
+      const d = k * 4 + ((t >> 1) & 3), w = 10 + d * 0.55, a = Math.max(0, 1 - d / 110);
+      c.globalAlpha = 0.75 * a;
+      for (const sd of [-1, 1]) { const jx = (hash2(k, (t >> 3) + k, sd + 2) - 0.5) * 3; c.fillStyle = (k + sd) & 1 ? '#fcfcfc' : '#b8f0f8'; c.fillRect(Math.round(cx + sd * w / 2 + jx - 1), y1 + 2 + d, 3, 2); }
+      if (d < 50) { c.fillStyle = '#d8f8fc'; c.fillRect(Math.round(cx - 6 + (hash2(k, t >> 2, 9) * 12)), y1 + 2 + d, 2, 1); } // prop wash
     }
+    c.globalAlpha = 0.7; c.fillStyle = '#fcfcfc';
+    for (let k = 0; k < 7; k++) { const yy = y0 + 4 + k * 5 + ((t >> 3) & 1); c.fillRect(cx - CT_HW - 2 - k, yy, 2, 1); c.fillRect(cx + CT_HW + k, yy, 2, 1); }
+    c.globalAlpha = 1;
   }
-  c.fillStyle = '#b8bccc'; c.fillRect(cx - 19, y0, 38, 1); // lit deck-edge line along the squared bow
-  for (let y = y0 + 48; y < y1 - 8; y += 24) { // deck-edge lights
+  c.globalAlpha = 0.3; c.fillStyle = '#001040'; c.fillRect(cx - CT_HW + 7, y0 + 5, CT_HW * 2, CARR_LEN); c.globalAlpha = 1; // hull shadow
+  c.drawImage(carrierTopImg(), cx - CT_X, y0);
+  for (let y = y0 + 20; y < y1 - 4; y += 24) { // deck-edge lights
     if (y < -8 || y > H + 8) continue;
     const on = ((t >> 4) + (y >> 3)) & 1;
-    drawGlow(c, cx - 25, y, 5, '#ffb040', on ? 0.55 : 0.2); drawGlow(c, cx + 25, y, 5, '#ffb040', on ? 0.2 : 0.55);
+    drawGlow(c, cx - 24, y, 5, '#ffb040', on ? 0.55 : 0.2); drawGlow(c, cx + 24, y, 5, '#ffb040', on ? 0.2 : 0.55);
+    c.fillStyle = '#ffd890'; c.fillRect(cx - 25, y, 1, 1); c.fillRect(cx + 24, y, 1, 1);
   }
-  c.fillStyle = '#fcfcfc'; for (let y = y0 + 34; y < y1 - 8; y += 12) c.fillRect(cx - 1, y, 2, 6);
-  c.fillStyle = '#fcd800'; c.fillRect(cx - 17, y0 + 42, 1, y1 - y0 - 50); c.fillRect(cx + 16, y0 + 42, 1, y1 - y0 - 50);
-  c.fillStyle = '#404040'; c.fillRect(cx - 30, y1 - 150, 10, 36); c.fillStyle = '#bcbcbc'; c.fillRect(cx - 29, y1 - 149, 8, 34);
-  c.fillStyle = '#e8ecf8'; c.fillRect(cx - 29, y1 - 149, 8, 1); c.fillRect(cx - 29, y1 - 149, 1, 34); c.fillStyle = '#7c8094'; c.fillRect(cx - 22, y1 - 149, 1, 34); // bevel
-  c.globalAlpha = 0.3; c.fillStyle = '#000820'; c.fillRect(cx - 20, y1 - 146, 4, 36); c.globalAlpha = 1; // tower shadow
-  c.fillStyle = '#3cbcfc'; c.fillRect(cx - 28, y1 - 146, 6, 2); c.fillStyle = (t >> 4) & 1 ? '#d82800' : '#fcd800'; c.fillRect(cx - 26, y1 - 132, 2, 2);
-  drawGlow(c, cx - 25, y1 - 131, 8, (t >> 4) & 1 ? '#ff3020' : '#ffd040', 0.6);
-  c.fillStyle = '#202020'; for (const w of WIRES) c.fillRect(cx - 20, y1 - w, 40, 1);
-  text(c, '07', cx - 5, y0 + 50, '#fcfcfc');
-  const ey = y1 - ELEV;
-  c.fillStyle = '#202020'; c.fillRect(cx - 10, ey - 10, 20, 20);
-  c.fillStyle = elevP < 1 ? '#404040' : '#7c7c7c'; c.fillRect(cx - 9, ey - 9, 18, 18);
-  c.fillStyle = '#fcd800'; c.fillRect(cx - 9, ey - 9, 3, 1); c.fillRect(cx + 6, ey - 9, 3, 1); c.fillRect(cx - 9, ey + 8, 3, 1); c.fillRect(cx + 6, ey + 8, 3, 1);
+  const iy = y0 + CT_ISL[0], bx = cx - 30; // island: mast with a turning radar bar, beacon
+  const ra = Math.cos(t * 0.08) * 4; c.fillStyle = '#16181e'; c.fillRect(bx + 2, iy + 33, 3, 1); // mast crossbar, turning radar bar
+  c.fillStyle = '#eef0f6'; c.fillRect(Math.round(bx + 3.5 - Math.abs(ra)), iy + 32, Math.max(1, Math.round(Math.abs(ra) * 2)), 1);
+  c.fillStyle = (t >> 4) & 1 ? '#d82800' : '#fcd800'; c.fillRect(bx + 3, iy + 30, 1, 1);
+  drawGlow(c, bx + 3, iy + 30, 6, (t >> 4) & 1 ? '#ff3020' : '#ffd040', 0.5);
+  const ey = y1 - ELEV; // centre elevator the jet rises on (dark while it is still down)
+  c.fillStyle = '#16181e'; c.fillRect(cx - 10, ey - 10, 20, 20);
+  c.fillStyle = elevP < 1 ? '#3a3d46' : '#6e7280'; c.fillRect(cx - 9, ey - 9, 18, 18);
+  c.fillStyle = '#fcd800'; for (const [a, b] of [[-9, -9], [6, -9], [-9, 8], [6, 8]]) c.fillRect(cx + a, ey + b, 3, 1);
+  for (const [a, b] of [[-9, -9], [8, -9], [-9, 6], [8, 6]]) c.fillRect(cx + a, ey + b, 1, 3);
 }
 // side profile, screen space; xs = stern screen x. o.wireCol(w) lets the landing colour the cables.
 function drawCarrierSide(c, xs, o = {}) {
-  const xb = xs + CARR_LEN, t = G.t, env = o.env || 0;
+  const xb = xs + CARR_LEN, t = G.t, env = o.env || 0, X = Math.round(xs), WL = SH - 12;
+  const F = (col, x, y, w, h) => { c.fillStyle = col; c.fillRect(Math.round(x), Math.round(y), w, h); };
   if (env === 2) { // orbital station: stern thrusters
     const fl = 8 + ((t >> 1) & 3) * 3; drawGlow(c, xs - 6, DECK_Y + 14, 20, '#5aa0ff', 0.6);
-    c.fillStyle = '#9cd0ff'; c.fillRect(Math.round(xs) - fl, DECK_Y + 11, fl, 3); c.fillRect(Math.round(xs) - fl, DECK_Y + 19, fl, 3);
-    c.fillStyle = '#fcfcfc'; c.fillRect(Math.round(xs) - (fl >> 1), DECK_Y + 12, fl >> 1, 1); c.fillRect(Math.round(xs) - (fl >> 1), DECK_Y + 20, fl >> 1, 1);
+    c.fillStyle = '#9cd0ff'; c.fillRect(X - fl, DECK_Y + 11, fl, 3); c.fillRect(X - fl, DECK_Y + 19, fl, 3);
+    c.fillStyle = '#fcfcfc'; c.fillRect(X - (fl >> 1), DECK_Y + 12, fl >> 1, 1); c.fillRect(X - (fl >> 1), DECK_Y + 20, fl >> 1, 1);
   }
+  // hull: undercut transom at the stern, raked flared bow under the flight-deck overhang; grey bands, boot-topping, red below
   for (let y = DECK_Y + 3; y < SH; y++) {
-    const k = y - DECK_Y - 3, l = Math.round(xs + 2 + k * 0.4), r = Math.round(xb + 8 - k * 0.9);
-    c.fillStyle = y >= SH - 12 && env !== 2 ? (y >= SH - 5 ? '#5c0c10' : '#881400') : (k < 2 ? '#202020' : k < 12 ? '#555a6a' : k < 26 ? '#454a58' : '#363a46'); c.fillRect(l, y, r - l, 1);
-    if (k >= 2 && y < SH - 12 && ((y + (l >> 1)) & 1) === 0 && (k === 12 || k === 26)) { c.fillStyle = k === 12 ? '#454a58' : '#363a46'; c.fillRect(l, y, r - l, 1); } // dithered band edge
+    const k = y - DECK_Y - 3, l = Math.round(xs + 3 + k * 0.35), r = Math.round(xb + 6 - k * 1.1);
+    const col = env !== 2 && y >= WL ? (y >= SH - 5 ? '#5c0c10' : '#8c1c10') : env !== 2 && y >= WL - 2 ? '#1c1e24'
+      : k < 2 ? '#24272f' : k < 11 ? '#6a6f7c' : k < 22 ? '#5b606d' : '#4d525f';
+    F(col, l, y, r - l, 1);
+    if (k >= 2 && y < WL - 2 && (k === 11 || k === 22) && ((y + (l >> 1)) & 1) === 0) F(k === 11 ? '#6a6f7c' : '#5b606d', l, y, r - l, 1); // dithered band edge
+    if (k === 2) F('#7c818e', l + 1, y, r - l - 2, 1);
   }
-  c.fillStyle = '#202020'; for (let x = xs + 14; x < xb - 24; x += 12) c.fillRect(Math.round(x), DECK_Y + 9, 3, 2);
-  text(c, '07', Math.round(xs + 60), DECK_Y + 16, '#fcfcfc');
-  c.fillStyle = '#6c7084'; c.fillRect(Math.round(xs - 4), DECK_Y, CARR_LEN + 14, 3);
-  c.fillStyle = '#d0d4e4'; c.fillRect(Math.round(xs - 4), DECK_Y, CARR_LEN + 14, 1);
-  c.globalAlpha = 0.3; c.fillStyle = '#000820'; c.fillRect(Math.round(xs + 4), DECK_Y + 3, CARR_LEN - 6, 2); c.globalAlpha = 1; // shadow under the deck edge
+  for (let x = xs + 30; x < xb - 60; x += 46) { F('#1c1e26', x, DECK_Y + 6, 16, 6); F('#3a3d48', x, DECK_Y + 6, 16, 1); F('#2c2f38', x + 2, DECK_Y + 8, 3, 3); } // hangar openings
+  for (let x = xs + 16; x < xb - 40; x += 7) F('#30333c', x, DECK_Y + 16, 1, 1); // portholes
+  for (const [dx, w] of [[8, 14], [96, 10], [210, 18], [280, 12]]) { F('#24272f', xs + dx, DECK_Y + 3, w, 5); F('#4c505c', xs + dx + 1, DECK_Y + 3, w - 2, 3); } // sponsons under the deck edge
+  text(c, '07', Math.round(xb - 64), DECK_Y + 13, '#eef0f6', 2);
+  // flight deck edge, catwalk rail, antennas
+  F('#5a5e6a', xs - 4, DECK_Y, CARR_LEN + 14, 3); F('#c8ccd8', xs - 4, DECK_Y, CARR_LEN + 14, 1); F('#24272f', xs - 4, DECK_Y + 2, CARR_LEN + 14, 1);
+  for (let x = xs + 2; x < xb + 6; x += 5) F('#3a3d48', x, DECK_Y + 3, 1, 1);
+  c.globalAlpha = 0.3; F('#000820', xs + 4, DECK_Y + 4, CARR_LEN - 6, 2); c.globalAlpha = 1; // shadow under the deck edge
+  for (const dx of [60, 176, 250]) pline(c, xs + dx, DECK_Y + 2, xs + dx - 4, DECK_Y - 9, '#8c909c');
   for (let x = xs + 20; x < xb - 10; x += 60) drawGlow(c, x, DECK_Y - 1, 4, '#ffb040', ((t >> 4) + (x >> 5)) & 1 ? 0.5 : 0.15); // deck lights
-  const ix = Math.round(xs + 120);
-  c.fillStyle = '#404040'; c.fillRect(ix, DECK_Y - 24, 22, 24); c.fillStyle = '#bcc4d4'; c.fillRect(ix + 1, DECK_Y - 23, 20, 22);
-  c.fillStyle = '#eef2fc'; c.fillRect(ix + 1, DECK_Y - 23, 20, 1); c.fillRect(ix + 1, DECK_Y - 23, 1, 22); c.fillStyle = '#8c94a8'; c.fillRect(ix + 20, DECK_Y - 23, 1, 22); c.fillRect(ix + 1, DECK_Y - 3, 20, 1);
-  c.fillStyle = '#3cbcfc'; c.fillRect(ix + 3, DECK_Y - 20, 16, 3);
-  c.fillStyle = '#202020'; c.fillRect(ix + 3, DECK_Y - 12, 16, 1);
-  pline(c, ix + 11, DECK_Y - 24, ix + 11, DECK_Y - 38, '#7c7c7c');
-  const ra = Math.abs(Math.cos(t * 0.1) * 6); c.fillStyle = '#fcfcfc'; c.fillRect(Math.round(ix + 11 - ra), DECK_Y - 35, Math.max(1, Math.round(ra * 2)), 1);
-  c.fillStyle = (t >> 4) & 1 ? '#d82800' : '#fcd800'; c.fillRect(ix + 10, DECK_Y - 40, 3, 2);
-  drawGlow(c, ix + 11, DECK_Y - 39, 9, (t >> 4) & 1 ? '#ff3020' : '#ffd040', 0.6);
+  // island: base block, bridge tier with windows, funnel, lattice mast with turning radar and beacon
+  const ix = Math.round(xs + 112), D = DECK_Y;
+  F('#24272f', ix, D - 16, 34, 16); F('#a4a8b4', ix + 1, D - 15, 32, 15); F('#c4c8d2', ix + 1, D - 15, 32, 1); F('#80848f', ix + 1, D - 8, 32, 1);
+  for (let x = ix + 4; x < ix + 30; x += 6) F('#4a4e5a', x, D - 12, 2, 2);                        // hatches / scuttles
+  F('#24272f', ix + 6, D - 28, 24, 13); F('#b8bcc8', ix + 7, D - 27, 22, 12); F('#dce0ea', ix + 7, D - 27, 22, 1);
+  F('#1c2c4c', ix + 8, D - 24, 20, 3); for (let x = ix + 9; x < ix + 27; x += 3) F('#5c8cc8', x, D - 24, 1, 1); // bridge windows
+  F('#3c4a6a', ix + 20, D - 20, 6, 4); F('#24272f', ix + 20, D - 20, 6, 1);                          // phased-array panel
+  F('#24272f', ix + 11, D - 36, 12, 9); F('#8a8e9a', ix + 12, D - 35, 10, 8); F('#16181e', ix + 12, D - 36, 10, 2); // funnel
+  pline(c, ix + 17, D - 36, ix + 17, D - 52, '#6c707c'); pline(c, ix + 15, D - 40, ix + 17, D - 50, '#6c707c'); pline(c, ix + 19, D - 40, ix + 17, D - 50, '#6c707c');
+  F('#9ca0ac', ix + 12, D - 46, 11, 1); F('#9ca0ac', ix + 14, D - 42, 7, 1);                         // yardarms
+  const ra = Math.abs(Math.cos(t * 0.1) * 6); F('#eef0f6', ix + 17 - ra, D - 49, Math.max(1, Math.round(ra * 2)), 1);
+  F((t >> 4) & 1 ? '#d82800' : '#fcd800', ix + 16, D - 54, 3, 2);
+  drawGlow(c, ix + 17, D - 53, 9, (t >> 4) & 1 ? '#ff3020' : '#ffd040', 0.6);
   for (const w of WIRES) { // arresting-wire sheaves
-    const x = Math.round(xs + w); c.fillStyle = '#202020'; c.fillRect(x - 1, DECK_Y - 2, 3, 2);
-    c.fillStyle = o.wireCol ? o.wireCol(w) : '#fcd800'; c.fillRect(x, DECK_Y - 1, 1, 1);
+    const x = Math.round(xs + w); F('#202020', x - 1, D - 2, 3, 2);
+    F(o.wireCol ? o.wireCol(w) : '#fcd800', x, D - 1, 1, 1);
   }
-  if (o.elevP !== undefined && o.elevP < 1) { c.fillStyle = '#000'; c.fillRect(Math.round(xs + ELEV - 9), DECK_Y, 18, 3); }
+  if (o.elevP !== undefined && o.elevP < 1) F('#000', xs + ELEV - 9, D, 18, 3);
   if (env !== 0) return;
   c.fillStyle = '#fcfcfc'; // bow wave + stern wake
-  for (let k = 0; k < 6; k++) c.fillRect(Math.round(xs - 6 - k * 8 - ((t >> 2) % 8)), SH - 12 + (k % 2) * 3, 5, 1);
-  c.fillRect(Math.round(xb - 4), SH - 13, 8, 1); c.fillRect(Math.round(xb + 2 + ((t >> 3) & 1)), SH - 11, 4, 1);
+  for (let k = 0; k < 8; k++) c.fillRect(Math.round(xs - 6 - k * 8 - ((t >> 2) % 8)), WL + (k % 2) * 3, 5 - (k >> 2), 1);
+  const bw = Math.round(xb + 6 - (WL - D - 3) * 1.1);
+  c.fillRect(bw - 6, WL - 1, 10, 1); c.fillRect(bw + 2 + ((t >> 3) & 1), WL + 1, 5, 1); c.fillRect(bw + 6, WL + 3, 3, 1);
 }
 function carrierSternX() { return SW - (H - 10 + G.carrier.off); } // side view, screen x of the stern
 function drawCarrier(c, front) {
@@ -317,14 +388,16 @@ function updateLaunch() {
         if (L.spd >= TAKEOFF_V) { L.st = 'lift'; L.t = 0; AU.sfx('power'); }
         else { L.msg = 'TOO SLOW!'; L.msgT = 50; AU.sfx('deny'); }
       }
-      if (L.st === 'roll' && L.d > CARR_LEN + 6) { L.st = 'fail'; L.t = 0; L.msg = 'NO LIFT-OFF! GO AROUND'; L.msgT = 110; L.th = 0; }
+      if (L.st === 'roll' && L.d > CARR_LEN + 6) { L.st = 'ditch'; L.t = 0; L.msg = 'NO LIFT-OFF!'; L.msgT = 130; L.fall = 0; AU.sfx('deny'); }
       break;
-    case 'fail': { // ran out of deck: stay airborne, bank around in a wide arc and fly back past the carrier
-      if (L.t === 1) AU.sfx('power');
-      const dir = SIDE ? -1 : 1, sp = L.t <= TURN_T ? 1.8 : 3.2;
-      L.th = Math.PI * Math.min(1, L.t / TURN_T);
-      P.x += dir * Math.sin(L.th) * sp; P.y -= Math.cos(L.th) * sp;
-      if (P.y > H + 30) { L.st = 'elev'; L.t = 0; L.spd = 0; L.d = ELEV; L.th = 0; G.carrier.off = 0; }
+    case 'ditch': { // ran off the bow below flying speed: the jet drops nose-first into the sea, then a fresh one comes up
+      if (!L.hide) {
+        L.spd = Math.max(0.6, L.spd * 0.985); L.d += L.spd;
+        G.carrier.off = Math.max(0, L.d - CAM_D); P.y = H - 10 - L.d + G.carrier.off;
+        L.fall = Math.min(1, L.fall + 0.022 + L.t * 0.0006);
+        if (SIDE) P.x = deckX() + (SH - 10 - deckX()) * L.fall * L.fall;
+        if (L.fall >= 1) { L.hide = true; L.t = 0; AU.sfx('splash'); G.shake = 10; L.msg = 'DITCHED IN THE SEA'; L.msgT = 110; }
+      } else if (L.t > 110) { L.st = 'elev'; L.t = 0; L.spd = 0; L.d = ELEV; L.hide = false; L.fall = 0; G.carrier.off = 0; P.x = deckX() + (SIDE ? 12 : 0); }
       break;
     }
     case 'lift':
@@ -343,7 +416,7 @@ function playerLook() {
   if (!L) return { s: 1, dim: 0, pitch: 0, alt: 1 };
   if (L.st === 'elev') { const p = Math.min(1, L.t / 90); return { s: 0.55 + 0.2 * p, dim: 1 - p, pitch: 0, alt: 0, gear: 1 }; }
   if (L.st === 'roll') return { s: 0.75, dim: 0, pitch: 0, alt: 0, gear: 1 };
-  if (L.st === 'fail') { const th = L.th || 0, sn = Math.sin(th); return { s: 0.75 + 0.2 * sn, dim: 0, pitch: -0.3 * sn * (Math.cos(th) < 0 ? -1 : 1), alt: 0.6 * sn + 0.2, gear: L.t < 20 ? 1 - L.t / 20 : (L.t > TURN_T ? Math.min(1, (L.t - TURN_T) / 25) : 0), turn: th, bankWant: sn }; }
+  if (L.st === 'ditch') { const f = L.fall || 0; return { s: 0.75 - 0.3 * f, dim: 0.5 * f, pitch: 0.55 * f, alt: 0, gear: 1, hide: L.hide, sink: f, splashT: L.hide ? L.t : -1 }; }
   const p = Math.min(1, L.t / 60);
   return { s: 0.75 + 0.25 * p, dim: 0, pitch: -0.3 * Math.sin(Math.min(1, L.t / 60) * Math.PI), alt: p, gear: Math.max(0, 1 - L.t / 30) }; // gear folds up just after liftoff
 }
@@ -1069,13 +1142,30 @@ function drawGearTop(c, g) {
 function drawPlayerSide(c, lk) {
   const fl = (G.t >> 1) & 1;
   drawGearSide(c, lk.gear || 0);
-  drawFlame(c, -12, 0, 4 + fl * 2 + ((G.t >> 2) & 1), true);
+  drawFlame(c, -14, -2, 4 + fl * 2 + ((G.t >> 2) & 1), true);
   drawSpr(c, SPR.playerS, 0, 0);
   if (lk.dim > 0) { c.globalAlpha = lk.dim; sprImg(c, SPR.playerS, 'dark'); c.globalAlpha = 1; }
 }
+// takeoff failure: rings and spray where the jet went into the water
+function drawSplash(c, t) {
+  upright(c, P.x, P.y, () => {
+    const a = Math.max(0, 1 - t / 100);
+    c.globalAlpha = a;
+    for (let k = 0; k < 3; k++) { const r = (t - k * 12) * 0.35; if (r > 1) { c.save(); c.scale(1, SIDE ? 0.3 : 1); pcircle(c, 0, 0, r, '#e8f4fc'); c.restore(); } }
+    if (t < 50) for (let i = 0; i < 14; i++) { // spray thrown up and falling back
+      const ang = i * 2.4, v = 0.6 + (i * 37 % 10) / 10, tt = t * 0.9;
+      const x = Math.cos(ang) * v * tt * 0.5, y = SIDE ? -v * 3.4 * tt + 0.07 * tt * tt : Math.sin(ang) * v * tt * 0.5;
+      if (!SIDE || y < 2) { c.fillStyle = i & 1 ? '#fcfcfc' : '#a8d8f8'; c.fillRect(Math.round(x), Math.round(y), 2, 2); }
+    }
+    if (t < 30) { c.globalAlpha = a * (1 - t / 30); c.fillStyle = '#fcfcfc'; c.beginPath(); c.ellipse(0, 0, 8 + t * 0.4, SIDE ? 3 : 8 + t * 0.4, 0, 0, 7); c.fill(); }
+    c.globalAlpha = 1;
+  });
+}
 function drawPlayer(c) {
   if (P.dead || (P.inv > 0 && (G.t >> 2) & 1 && G.phase !== 'intro')) return;
-  const lk = playerLook(); if (lk.hide) return;
+  const lk = playerLook();
+  if (lk.splashT >= 0) drawSplash(c, lk.splashT);
+  if (lk.hide) return;
   upright(c, P.x, P.y, () => {
     if (SIDE) {
       c.save(); c.rotate(lk.pitch + noseTilt()); // side view: moving up/down = climb/dive, the nose follows the cockpit horizon pitch
@@ -1096,7 +1186,7 @@ function drawPlayer(c) {
       }
       c.save(); c.rotate(lk.turn || 0); c.scale(lk.s, lk.s);
       const fl = (G.t >> 1) & 1;
-      drawFlame(c, -2, 10, 4 + fl * 2 + ((G.t >> 2) & 1)); drawFlame(c, 0, 10, 4 + fl * 2 + ((G.t >> 3) & 1)); 
+      drawFlame(c, -2, 14, 4 + fl * 2 + ((G.t >> 2) & 1)); drawFlame(c, 0, 14, 4 + fl * 2 + ((G.t >> 3) & 1)); 
       const rr = G.phase === 'launch' ? 0 : -CK.roll; // aircraft roll (+ = right wing down): exactly what the cockpit horizon shows
       if (rr) c.scale(Math.cos(Math.min(1.2, Math.abs(rr) * 2.6)), 1); // banking: the planform narrows
       drawSpr(c, SPR.player, 0, 0);
@@ -1310,7 +1400,7 @@ function drawTitle(c) {
   if (s) { c.save(); c.translate(Math.round(cx), Math.round(112 + bob)); drawPlayerSide(c, { dim: 0 }); c.restore(); }
   else {
     const y = 168 + bob;
-    drawFlame(c, Math.round(cx) - 2, Math.round(y) + 10, 5 + ((G.t >> 1) & 1)); drawFlame(c, Math.round(cx), Math.round(y) + 10, 5 + ((G.t >> 1) & 1));
+    drawFlame(c, Math.round(cx) - 2, Math.round(y) + 14, 5 + ((G.t >> 1) & 1)); drawFlame(c, Math.round(cx), Math.round(y) + 14, 5 + ((G.t >> 1) & 1));
     drawSpr(c, SPR.player, cx, y);
   }
   if (blink(20)) textS(c, 'PRESS Z OR TAP TO START', cx, s ? 130 : 200, '#fcfcfc', 1, 'center');

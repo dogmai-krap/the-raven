@@ -389,9 +389,15 @@ PXART.playerT = { pal: PXART.playerS.pal, rows: [
 ] };
 function applyPixelArt() {
   const mk = o => sprite(o.rows, o.pal, { raw: true });
+  // player: F-22-style jet in raven paint, rendered from a low-poly model by art/make_player.py (js/playerdata.js)
+  if (typeof PXART_PLAYER !== 'undefined') Object.assign(PXART, PXART_PLAYER);
   SPR.player = mk(PXART.player); SPR.playerS = mk(PXART.playerS);
   SPR.playerT = PXART.playerT.rows.map(rows => mk({ rows, pal: PXART.playerT.pal }));
   SPR.dart = PXART.dart.map(mk); SPR.dartS = PXART.dartS.map(mk);
+  // stage-1 fighters (dart) and formation craft (saucer) in the side view: the olive jet from the reference art (art/make_scene.py, markings removed). The image is
+  // at final screen size; w / h are divided by ESCALE because drawEnemy zooms enemies by that much.
+  const jet = loadImg('assets/scene/jet.png');
+  jet.onload = () => { SPR.dartS[0] = SPR.saucerS[0] = { img: jet, white: whiteImg(jet), dark: tintImg(jet, '#000'), w: jet.width / ESCALE, h: jet.height / ESCALE }; };
   SPR.saucer = PXART.saucer.map(mk); SPR.saucerS = PXART.saucerS.map(mk);
 }
 // Tanks: five designs drawn from art/tanks-src.jpg by art/make_tanks.py (no national markings). Top view = hull (front down)

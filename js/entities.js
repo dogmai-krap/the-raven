@@ -6,9 +6,9 @@
 const rnd = (a = 1, b) => b === undefined ? Math.random() * a : a + Math.random() * (b - a);
 
 const EDEF = {
-  dart:    { hp: 2,  score: 100,  coins: 1, hw: 5,  hh: 5 },
-  saucer:  { hp: 3,  score: 150,  coins: 1, hw: 6,  hh: 4 },
-  gunship: { hp: 30, score: 1000, coins: 5, hw: 11, hh: 7, big: true },
+  dart:    { hp: 2,  score: 100,  coins: 1, hw: 7,  hh: 7 },
+  saucer:  { hp: 3,  score: 150,  coins: 1, hw: 8,  hh: 5 },
+  gunship: { hp: 30, score: 1000, coins: 5, hw: 14, hh: 9, big: true },
   tank:    { hp: 7,  score: 300,  coins: 2, hw: 7,  hh: 10, ground: true },
   polyp:   { hp: 8,  score: 400,  coins: 2, hw: 7,  hh: 7, ground: true },
   carrier: { hp: 14, score: 500,  coins: 2, hw: 9,  hh: 6 },
@@ -136,6 +136,10 @@ const EUPD = {
       if (!ahead(e.x + e.vx)) { e.vx = -e.vx; if (!ahead(e.x + e.vx)) e.vx = 0; }
       e.x += e.vx;
     }
+    if (!SIDE && BG.stage === 0) { // the coastline curves as it scrolls past: edge back onto firm ground if part of the hull is over water
+      const f0 = tankFoot(e.x, e.y);
+      if (f0 < 9) { const fl = tankFoot(e.x - 1.5, e.y), fr = tankFoot(e.x + 1.5, e.y); if (Math.max(fl, fr) > f0) e.x += fl > fr ? -1.5 : 1.5; }
+    }
     // The gun turns first, then fires: a reloaded tank waits until its barrel points at the player, and the shell leaves the
     // muzzle along the barrel (the drawn turret / side-view barrel use this same e.ang).
     const wrap = d => { while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return d; };
@@ -199,8 +203,12 @@ function drawUp(c, top, side, x, y, f, flip) {
     drawSpr(c, top, x, y, f, flip);
   }
 }
+// how many of nine hull points (corners, edge midpoints, centre) of a top-view tank at x lie on land
+function tankFoot(x, y) { let n = 0; for (const dx of [-8, 0, 8]) for (const dy of [-13, 0, 13]) if (BG.landAt(x + dx, y + dy)) n++; return n; }
+const PLANE_K = { dart: 1.3, saucer: 1.3, gunship: 1.3 };
 function drawEnemy(c, e) {
-  c.save(); c.translate(e.x, e.y); c.scale(ESCALE, ESCALE); c.translate(-e.x, -e.y);
+  const k = ESCALE * (PLANE_K[e.type] || 1); // attack planes are drawn 1.3x larger than the other enemies
+  c.save(); c.translate(e.x, e.y); c.scale(k, k); c.translate(-e.x, -e.y);
   drawEnemyBody(c, e);
   c.restore();
 }

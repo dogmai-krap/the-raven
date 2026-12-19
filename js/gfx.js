@@ -14,6 +14,7 @@ let RES = 2;
 const ESCALE = 1.5; // enemy / tank size multiplier (art and hitboxes)
 // Draw fn() in screen-aligned local coordinates centred on sim point (x, y).
 // Inside the rotated world transform this undoes the rotation, so sprites/text stay upright.
+const loadImg = src => { const i = new Image(); i.src = src; return i; };
 function upright(c, x, y, fn) {
   c.save(); c.translate(Math.round(x), Math.round(y));
   if (SIDE) c.rotate(-Math.PI / 2);
