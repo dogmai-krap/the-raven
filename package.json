@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
-    "web": "rm -rf www && mkdir -p www && cp -r index.html js www/",
+    "web": "rm -rf www && mkdir -p www && cp -r index.html js assets www/",
     "sync": "npm run web && npx cap sync android"
   },
   "devDependencies": {

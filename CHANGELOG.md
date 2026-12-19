@@ -2,6 +2,15 @@
 
 Copyright (c) 2026 ph.d.park@gmail.com. All rights reserved.
 
+## Unreleased
+### Changed
+- Every stage now has its own boss, drawn from new artwork with three damage states (intact / battered / wrecked, picked from the remaining hull): 1 STEEL MANTA, 2 ABYSS ANGLER, 3 STORM MEDUSA, 4 IRON HERMIT, 5 CRIMSON KRAKEN. The same sprites are used in the top view, the side view (world rotated, so the boss faces left) and the cockpit forward view; stages 1 and 2 sheets were rotated 180 degrees to face down. The MK2 re-skins are gone (stages 4-5 have new bosses with their own attack patterns).
+- Boss hit-test uses the sprite silhouette (`inHull`) instead of a rectangle. Exposed cores pulse with a halo. Part craters / smoke / hit flash overlay is shared by all views (`drawBossDamage`).
+- Build: `npm run web` also copies `assets/`.
+- Tanks redrawn from new artwork (`art/tanks-src.jpg` -> `python3 art/make_tanks.py` -> `assets/tank/`): five designs (heavy grey, olive medium, green medium, sand infantry tank, camouflaged light tank), picked at random per tank. National markings (crosses, white and red stars) are painted out. Top view: hull + turret that turns towards the player; side view: profile with the gun forward. Old ASCII tank sprites and the procedural fallback are removed. Tank hit box is 1.5x longer (matches the longer hull).
+### Fixed
+- Tanks no longer appear on or drive into water (sea, shallows). They spawn only where the whole hull fits on land (`BG.groundSpot`: 3 tiles in a column in the top view, raised island ground in the side view, not a sand bar); with open sea ahead the spawn waits for land (up to ~10 s) instead of dropping a tank on the water. Moving tanks turn back when the leading side of the hull would reach water (`BG.landAt`). Side view: tanks sit only on islands, never on the sea floor line.
+
 ## 2026-12-18 (1.5.0)
 ### Changed
 - Landing and refuelling missions are now a single attempt (no retry): a crash / splash / hard landing / wire snap, a drogue hit or a dropped connection ends the mission (`LANDING ABORTED` / `REFUELING ABORTED`, no bonus). Set `LAND.tries` / `REF.tries` to 3 to restore the old three tries.

@@ -51,13 +51,13 @@ Title -> STAGE intro -> waves (~70 s) -> WARNING -> boss (destroy parts -> core 
 
 | Stage | Theme | Boss |
 |---|---|---|
-| 1 CORAL COAST | Sea and islands, cloud parallax, ground tanks | IRON LEVIATHAN (flying battleship: 2 twin-gun turrets + reactor) |
-| 2 BIO HIVE | Xenon 2-style living cave walls, wall polyps, spores | HIVE QUEEN (2 eyes + maw, spiral shots) |
-| 3 ORBITAL CITADEL | Space station + star parallax, mines, cratered planet | OVERMIND CITADEL (2 railguns + 2 mine pods + core) |
-| 4 MAGMA HIVE | Stage 2 background reused (red tint, other seed), tighter waves | HIVE QUEEN MK2 (HP x1.5) |
-| 5 OMEGA CITADEL | Stage 3 background reused (purple tint, red planet), final | OVERMIND CITADEL MK2 (HP x1.5) |
+| 1 CORAL COAST | Sea and islands, cloud parallax, ground tanks | STEEL MANTA (winged gunship: 2 wing turrets + reactor) |
+| 2 BIO HIVE | Xenon 2-style living cave walls, wall polyps, spores | ABYSS ANGLER (2 arm cannons + plasma lure + core, spiral shots) |
+| 3 ORBITAL CITADEL | Space station + star parallax, mines, cratered planet | STORM MEDUSA (cyber jellyfish: 2 cannons + 2 mine pods + core) |
+| 4 MAGMA HIVE | Stage 2 background reused (red tint, other seed), tighter waves | IRON HERMIT (hermit crab: 2 claws + 2 shell cannons + core) |
+| 5 OMEGA CITADEL | Stage 3 background reused (purple tint, red planet), final | CRIMSON KRAKEN (final: mechanical octopus, 2 cannons + 2 claws + core) |
 
-`STAGES[i].bg/boss/tint/variant` select background, boss and tint. You start with 6 bombs (max 9).
+`STAGES[i].bg/boss/tint/variant` select background, boss and tint. Boss artwork: `art/boss-src/*.jpg` -> `python3 art/make_bosses.py` -> `assets/boss/*.png` (3 damage states each) + `js/bossdata.js`. Tank artwork: `art/tanks-src.jpg` -> `python3 art/make_tanks.py` -> `assets/tank/*.png`. You start with 6 bombs (max 9).
 
 Items: **P** (red = Vulcan spread / blue = Laser focus, colour cycles, same colour levels up), **M** (homing missiles), **B** (bomb), **$** (coin).
 1UP at 100,000 points, then every 200,000.
@@ -70,7 +70,7 @@ js/gfx.js         palette, ASCII sprites, pixel shapes, 5x5 bitmap font, copper 
 js/audio.js       WebAudio effects + step sequencer (stage / boss / shop music)
 js/world.js       procedural tile backgrounds per stage + parallax
 js/entities.js    enemy definitions / behaviour, wave scripts (SCRIPTS), items, effects, bosses
-js/px.js          hand-authored pixel sprites (player, enemies, tanks)
+js/px.js          hand-authored pixel sprites (player, enemies) + tank drawing (PNG sprites)
 js/game.js        state machine, player, input (keyboard / touch), view switch, take-off / landing, HUD, shop, render, main loop (fixed 60 Hz)
 ```
 

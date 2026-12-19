@@ -170,6 +170,28 @@ const BG = {
   groundY() {
     if (SIDE) return -10;
     return H - ((this.spawnRow() * TS + 8) - this.scroll); },
+  // Is sim point (x, y) on solid ground (top view)? Stage 1 water / shallows are not.
+  landAt(x, y) {
+    if (x < 0 || x >= W) return false;
+    return this.isGround(this.tileAt(Math.floor(x / TS), Math.ceil((H + this.scroll - y) / TS) - 1));
+  },
+  // Where a ground unit can enter: a ground tile on one of the two rows just above the screen (top view), or the floor
+  // at the right edge (side view; on the sea stage only an island, never open water). null = no ground there yet (try again later).
+  groundSpot() {
+    if (SIDE) {
+      if (this.stage !== 0) return { x: this.groundX(), y: -10 };
+      for (let d = 0; d <= 40; d += 8) { // the whole hull (+-16 px) on raised island ground, not a sand bar at sea level
+        const wx = this.scroll + SW + 10 + d; if ([-16, 0, 16].every(o => this.floorH(wx + o) >= 16)) return { x: W - this.floorH(wx) - 10, y: -10 - d };
+      }
+      return null;
+    }
+    for (let k = 0; k < 2; k++) {
+      const r = this.spawnRow() + k, cand = [];
+      for (let c = 0; c < 15; c++) if ([-1, 0, 1].every(o => this.isGround(this.tileAt(c, r + o)))) cand.push(c); // hull is ~2 tiles long
+      if (cand.length) return { x: cand[Math.random() * cand.length | 0] * TS + 8, y: H - ((r * TS + 8) - this.scroll) };
+    }
+    return null;
+  },
   draw(c) {
     if (this.stage === 2) {
       c.fillStyle = '#02020e'; c.fillRect(0, 0, W, H);

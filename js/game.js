@@ -8,12 +8,12 @@
 // with side-profile sprites and backgrounds, so every wave/boss works in both.
 // ---------------------------------------------------------------------------
 const STAGES = [
-  // bg / boss: which backdrop and boss design to use (stages 4-5 are harder, re-tinted returns to hive / citadel)
+  // bg / boss: which backdrop and boss design to use (each stage has its own boss)
   { name: 'CORAL COAST', song: 's1', bg: 0, boss: 0 },
   { name: 'BIO HIVE', song: 's2', bg: 1, boss: 1 },
   { name: 'ORBITAL CITADEL', song: 's3', bg: 2, boss: 2, land: 'tanker' },
-  { name: 'MAGMA HIVE', song: 's4', bgm: 'boss3', bg: 1, boss: 1, tint: '#ff7a58', variant: 1, land: 'tanker' },
-  { name: 'OMEGA CITADEL', song: 's5', bgm: 'boss4', bg: 2, boss: 2, tint: '#b890ff', variant: 1 }
+  { name: 'MAGMA HIVE', song: 's4', bgm: 'boss3', bg: 1, boss: 3, tint: '#ff7a58', variant: 1, land: 'tanker' },
+  { name: 'OMEGA CITADEL', song: 's5', bgm: 'boss4', bg: 2, boss: 4, tint: '#b890ff', variant: 1 }
 ];
 const bossSong = () => STAGES[G.stage].bgm || 'boss' + STAGES[G.stage].boss;
 const VULCAN = [null,

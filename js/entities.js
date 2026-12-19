@@ -9,7 +9,7 @@ const EDEF = {
   dart:    { hp: 2,  score: 100,  coins: 1, hw: 5,  hh: 5 },
   saucer:  { hp: 3,  score: 150,  coins: 1, hw: 6,  hh: 4 },
   gunship: { hp: 30, score: 1000, coins: 5, hw: 11, hh: 7, big: true },
-  tank:    { hp: 7,  score: 300,  coins: 2, hw: 7,  hh: 7, ground: true },
+  tank:    { hp: 7,  score: 300,  coins: 2, hw: 7,  hh: 10, ground: true },
   polyp:   { hp: 8,  score: 400,  coins: 2, hw: 7,  hh: 7, ground: true },
   carrier: { hp: 14, score: 500,  coins: 2, hw: 9,  hh: 6 },
   spore:   { hp: 4,  score: 200,  coins: 1, hw: 6,  hh: 6 },
@@ -58,10 +58,12 @@ const WAVES = {
   },
   gunship(x) { mkEnemy('gunship', x, -20, { ty: rnd(55, 90) }); },
   tanks(n) {
-    for (let i = 0; i < n; i++) later(i * 25, () => {
-      const type = BG.stage === 1 ? 'polyp' : 'tank';
-      mkEnemy(type, BG.groundX(), BG.groundY(), { vx: BG.stage === 1 || SIDE ? 0 : (rnd() < 0.5 ? 0 : (rnd() < 0.5 ? -0.3 : 0.3)), rate: 90 + (rnd(40) | 0), ang: Math.PI / 2 });
-    });
+    const spawn = (tries) => {
+      const type = BG.stage === 1 ? 'polyp' : 'tank', sp = BG.groundSpot();
+      if (!sp) { if (tries > 0) later(20, () => spawn(tries - 1)); return; } // open sea ahead: wait for land (up to ~10 s), never spawn on water
+      mkEnemy(type, sp.x, sp.y, { vx: BG.stage === 1 || SIDE ? 0 : (rnd() < 0.5 ? 0 : (rnd() < 0.5 ? -0.3 : 0.3)), rate: 90 + (rnd(40) | 0), ang: Math.PI / 2, design: rnd(5) | 0 });
+    };
+    for (let i = 0; i < n; i++) later(i * 25, () => spawn(30));
   },
   carrier(x, drop) { mkEnemy('carrier', x, -12, { drop }); },
   spores(n) { for (let i = 0; i < n; i++) later(i * 20, () => mkEnemy('spore', rnd(30, W - 30), -10, { ph: rnd(6) })); },
@@ -127,7 +129,12 @@ const EUPD = {
     if (e.t > 40 && e.t < 380 && e.t % 60 === 0) shootAimed(e.x, e.y + 8, 2.0, [-15, 0, 15]);
   },
   tank(e) {
-    e.y += BG.speed; e.x += e.vx;
+    e.y += BG.speed;
+    if (e.vx && !SIDE) { // drive along the land only: turn back at the shoreline (water / shallows / screen edge), stop if boxed in
+      const ahead = x => [-13, 0, 13].every(o => BG.landAt(x + Math.sign(e.vx) * 9, e.y + o)); // leading side of the hull, front to back
+      if (!ahead(e.x + e.vx)) { e.vx = -e.vx; if (!ahead(e.x + e.vx)) e.vx = 0; }
+      e.x += e.vx;
+    }
     const a = aimAt(e.x, e.y);
     let da = a - e.ang; while (da > Math.PI) da -= Math.PI * 2; while (da < -Math.PI) da += Math.PI * 2;
     e.ang += Math.max(-0.04, Math.min(0.04, da));
@@ -178,26 +185,12 @@ function killEnemy(e) {
   if (e.type === 'spore') ring(e.x, e.y, 8, 1.3, rnd(1));
 }
 
-const TANKCOL = [['#ac7c00', '#fce4a0'], ['#580058', '#b800bc'], ['#0058f8', '#3cbcfc']];
 // sprite at sim (x, y): upright profile sprite in side view, top-down sprite otherwise
 function drawUp(c, top, side, x, y, f, flip) {
   if (SIDE && side) upright(c, x, y, () => drawSpr(c, side, 0, 0, f));
   else {
     drawSpr(c, top, x, y, f, flip);
   }
-}
-// flat box for procedural units (rounding arg kept for call sites)
-function ubox(c, x, y, w, h, col) { c.fillStyle = col; c.fillRect(x, y, w, h); }
-function drawTankSide(c, e, f, col) {
-  upright(c, e.x, e.y, () => {
-    const tr = (BG.t >> 2) & 1, sa = e.ang + Math.PI / 2; // sim angle -> screen angle
-    pline(c, 0, -3, Math.cos(sa) * 10, -3 + Math.sin(sa) * 10, '#202020', 2);
-    ubox(c, -8, 3, 16, 4, '#202020', 2);
-    c.fillStyle = '#7c7c7c'; for (let k = -7 + tr * 2; k < 8; k += 4) c.fillRect(k, 4, 2, 2);
-    ubox(c, -7, -1, 14, 4, f ? '#fcfcfc' : col[0]);
-    c.fillStyle = f ? '#fcfcfc' : col[1]; c.fillRect(-6, -1, 12, 1);
-    pcircle(c, 0, -3, 3, f ? '#fcfcfc' : '#404040'); c.fillStyle = '#bcbcbc'; c.fillRect(-1, -5, 1, 1);
-  });
 }
 function drawEnemy(c, e) {
   c.save(); c.translate(e.x, e.y); c.scale(ESCALE, ESCALE); c.translate(-e.x, -e.y);
@@ -208,15 +201,7 @@ function drawEnemyBody(c, e) {
   const st = BG.stage, f = e.flash > 0;
   switch (e.type) {
     case 'tank': {
-      if (SPR.tankHull) { drawTankPx(c, e, f, st); break; }   // 8-bit: pixel-art hull + turret (px.js)
-      if (SIDE) { drawTankSide(c, e, f, TANKCOL[st]); break; }
-      const x = Math.round(e.x), y = Math.round(e.y), tr = (BG.t >> 2) & 1, col = TANKCOL[st];
-      ubox(c, x - 8, y - 7, 4, 14, '#202020'); ubox(c, x + 4, y - 7, 4, 14, '#202020');
-      c.fillStyle = '#7c7c7c'; for (let j = -7 + tr * 2; j < 7; j += 4) { c.fillRect(x - 8, y + j, 4, 1); c.fillRect(x + 4, y + j, 4, 1); }
-      ubox(c, x - 5, y - 6, 10, 12, f ? '#fcfcfc' : col[0], 2);
-      c.fillStyle = f ? '#fcfcfc' : col[1]; c.fillRect(x - 4, y - 5, 8, 1);
-      pline(c, x, y, x + Math.cos(e.ang) * 9, y + Math.sin(e.ang) * 9, '#202020', 2);
-      pcircle(c, x, y, 3, f ? '#fcfcfc' : '#404040'); c.fillStyle = '#bcbcbc'; c.fillRect(x - 1, y - 1, 1, 1);
+      drawTankPx(c, e, f, st); // five designs, assets/tank/*.png (px.js)
       break;
     }
     case 'polyp': {
@@ -339,22 +324,34 @@ function drawFx(c) {
 }
 
 // ---- bosses ---------------------------------------------------------------------
+// One boss per stage. Size comes from the sprite (js/bossdata.js, made by art/make_bosses.py); part offsets (dx, dy from the
+// sprite centre, r = hit radius) sit on the matching features of the artwork. restY = hover height.
 const BOSSES = [
-  { name: 'IRON LEVIATHAN', hw: 54, hh: 40, parts: [
-    { kind: 'turret', dx: -34, dy: 4, r: 9, hp: 60 }, { kind: 'turret', dx: 34, dy: 4, r: 9, hp: 60 },
-    { kind: 'core', dx: 0, dy: 22, r: 9, hp: 170 }] },
-  { name: 'HIVE QUEEN', hw: 58, hh: 42, parts: [
-    { kind: 'eye', dx: -36, dy: -2, r: 10, hp: 80 }, { kind: 'eye', dx: 36, dy: -2, r: 10, hp: 80 },
-    { kind: 'core', dx: 0, dy: 26, r: 10, hp: 210 }] },
-  { name: 'OVERMIND CITADEL', hw: 62, hh: 42, parts: [
-    { kind: 'cannon', dx: -44, dy: 18, r: 9, hp: 80 }, { kind: 'cannon', dx: 44, dy: 18, r: 9, hp: 80 },
-    { kind: 'pod', dx: -22, dy: -16, r: 8, hp: 60 }, { kind: 'pod', dx: 22, dy: -16, r: 8, hp: 60 },
-    { kind: 'core', dx: 0, dy: 10, r: 11, hp: 270 }] }
+  { name: 'STEEL MANTA', restY: 62, glow: '#58e8ff', parts: [      // stage 1: winged gunship, nose down
+    { kind: 'turret', dx: -37, dy: 20, r: 9, hp: 60 }, { kind: 'turret', dx: 37, dy: 20, r: 9, hp: 60 },
+    { kind: 'core', dx: 0, dy: 8, r: 11, hp: 170 }] },
+  { name: 'ABYSS ANGLER', restY: 66, glow: '#b890ff', parts: [     // stage 2: armoured anglerfish with a plasma lure
+    { kind: 'cannon', dx: -16, dy: 20, r: 8, hp: 70 }, { kind: 'cannon', dx: 16, dy: 20, r: 8, hp: 70 },
+    { kind: 'orb', dx: 0, dy: 45, r: 9, hp: 80 },
+    { kind: 'core', dx: 0, dy: -2, r: 11, hp: 230 }] },
+  { name: 'STORM MEDUSA', restY: 66, glow: '#ff6cf0', parts: [      // stage 3: cybernetic jellyfish
+    { kind: 'cannon', dx: -23, dy: 37, r: 7, hp: 80 }, { kind: 'cannon', dx: 23, dy: 37, r: 7, hp: 80 },
+    { kind: 'pod', dx: -33, dy: 19, r: 7, hp: 60 }, { kind: 'pod', dx: 33, dy: 19, r: 7, hp: 60 },
+    { kind: 'core', dx: 0, dy: -30, r: 12, hp: 280 }] },
+  { name: 'IRON HERMIT', restY: 66, glow: '#c878ff', parts: [       // stage 4: hermit crab in a gun-turret shell
+    { kind: 'claw', dx: -17, dy: 41, r: 10, hp: 90 }, { kind: 'claw', dx: 17, dy: 41, r: 10, hp: 90 },
+    { kind: 'cannon', dx: -24, dy: -19, r: 8, hp: 70 }, { kind: 'cannon', dx: 24, dy: -19, r: 8, hp: 70 },
+    { kind: 'core', dx: 0, dy: -10, r: 11, hp: 320 }] },
+  { name: 'CRIMSON KRAKEN', restY: 64, glow: '#58ff70', parts: [    // stage 5: final boss, mechanical octopus
+    { kind: 'cannon', dx: -16, dy: -12, r: 8, hp: 90 }, { kind: 'cannon', dx: 16, dy: -12, r: 8, hp: 90 },
+    { kind: 'claw', dx: -15, dy: 46, r: 8, hp: 80 }, { kind: 'claw', dx: 15, dy: 46, r: 8, hp: 80 },
+    { kind: 'core', dx: 0, dy: -24, r: 12, hp: 400 }] }
 ];
+const BOSS_IMG = BOSS_SPR.map((_, k) => [0, 1, 2].map(s => { const i = new Image(); i.src = 'assets/boss/boss' + k + '_' + s + '.png'; return i; }));
 
 function makeBoss(stage) {
-  const kind = STAGES[stage].boss, def = BOSSES[kind], hs = (1 + G.loop * 0.5) * (stage > kind ? 1.5 : 1); // stages 4-5 rematch tougher
-  const b = { stage: kind, name: def.name + (stage > kind ? ' MK2' : ''), hw: def.hw, hh: def.hh, x: W / 2, y: -60, restY: 78, t: 0, enter: true, dying: 0, spin: 0, parts: [] };
+  const kind = STAGES[stage].boss, def = BOSSES[kind], S = BOSS_SPR[kind], hs = 1 + G.loop * 0.5;
+  const b = { stage: kind, name: def.name, hw: S.w / 2, hh: S.h / 2, x: W / 2, y: -S.h / 2 - 6, restY: def.restY, t: 0, enter: true, dying: 0, spin: 0, parts: [] };
   for (const p of def.parts) b.parts.push(Object.assign({}, p, { hp: p.hp * hs, max: p.hp * hs, alive: true, flash: 0, ang: Math.PI / 2 }));
   return b;
 }
@@ -391,14 +388,15 @@ function updateBoss() {
   }
   const alive = b.parts.filter(p => p.alive && p.kind !== 'core').length;
 
-  if (b.stage === 0) {
+  const rt = p => p.dx > 0 ? 1 : 0;
+  if (b.stage === 0) { // STEEL MANTA: two wing turrets, then the reactor
     b.x = W / 2 + Math.sin(t * 0.012) * 50; b.y = b.restY + Math.sin(t * 0.02) * 8;
     for (const p of b.parts) {
       if (!p.alive) continue;
       const [px, py] = pos(p);
       if (p.kind === 'turret') {
         const per = alive === 1 ? 45 : 70;
-        if ((t + (p.dx > 0 ? 35 : 0)) % per === 0) for (const s of [-12, 0, 12]) eshot(px + Math.cos(p.ang) * 12, py + Math.sin(p.ang) * 12, p.ang + s * Math.PI / 180, 2.0);
+        if ((t + rt(p) * 35) % per === 0) for (const s of [-12, 0, 12]) eshot(px + Math.cos(p.ang) * 12, py + Math.sin(p.ang) * 12, p.ang + s * Math.PI / 180, 2.0);
       } else if (open) {
         const c = t % 240;
         if (c < 120 && c % 40 === 0) ring(px, py, 14, 1.6, t * 0.1);
@@ -406,14 +404,17 @@ function updateBoss() {
         if (t % 300 === 150) WAVES.swoop(rnd() < 0.5 ? -1 : 1);
       } else if (t % 160 === 80) shootAimed(px, py, 1.6, [-30, 30]);
     }
-  } else if (b.stage === 1) {
-    b.x = W / 2 + Math.sin(t * 0.015) * 45; b.y = b.restY + Math.sin(t * 0.03) * 12;
+  } else if (b.stage === 1) { // ABYSS ANGLER: arm cannons, lure that rings and spawns spores, spiral core
+    b.x = W / 2 + Math.sin(t * 0.015) * 45; b.y = b.restY + Math.sin(t * 0.03) * 8;
     for (const p of b.parts) {
       if (!p.alive) continue;
       const [px, py] = pos(p);
-      if (p.kind === 'eye') {
-        if (t % 150 < 60 && t % 6 === 0) eshot(px, py, b.spin + (p.dx > 0 ? Math.PI : 0), 1.6);
-        if (t % 220 === (p.dx > 0 ? 110 : 0)) mkEnemy('spore', px, py + 10, { ph: rnd(6) });
+      if (p.kind === 'cannon') {
+        if ((t + rt(p) * 40) % 80 === 0) for (const s of [-14, 0, 14]) eshot(px + Math.cos(p.ang) * 10, py + Math.sin(p.ang) * 10, p.ang + s * Math.PI / 180, 2.0);
+      } else if (p.kind === 'orb') {
+        if (t % 110 === 55) ring(px, py, 10, 1.4, t * 0.05);
+        if (t % 240 === 120) mkEnemy('spore', px, py + 8, { ph: rnd(6) });
+        if (t % 170 === 0) shootAimed(px, py, 2.4, [-10, 0, 10]);
       } else if (open) {
         if (t % 4 === 0) { eshot(px, py, b.spin, 1.7); eshot(px, py, b.spin + Math.PI, 1.7); }
         if (t % 90 === 45) shootAimed(px, py, 2.4, [-20, -10, 0, 10, 20], true);
@@ -421,16 +422,16 @@ function updateBoss() {
       }
     }
     b.spin += open ? 0.17 : 0.25;
-  } else {
+  } else if (b.stage === 2) { // STORM MEDUSA: tentacle-tip cannons, mine-laying tentacle pods, three-arm spiral core
     b.x = W / 2 + Math.sin(t * 0.01) * 40; b.y = b.restY + Math.sin(t * 0.025) * 6;
     for (const p of b.parts) {
       if (!p.alive) continue;
       const [px, py] = pos(p);
       if (p.kind === 'cannon') {
-        if ((t + (p.dx > 0 ? 40 : 0)) % 80 === 0) for (const s of [-24, -12, 0, 12, 24]) eshot(px + Math.cos(p.ang) * 12, py + Math.sin(p.ang) * 12, p.ang + s * Math.PI / 180, 2.2);
+        if ((t + rt(p) * 40) % 80 === 0) for (const s of [-24, -12, 0, 12, 24]) eshot(px + Math.cos(p.ang) * 8, py + Math.sin(p.ang) * 8, p.ang + s * Math.PI / 180, 2.2);
       } else if (p.kind === 'pod') {
-        if ((t + (p.dx > 0 ? 75 : 0)) % 150 === 0) mkEnemy('mine', px, py + 8);
-        if ((t + (p.dx > 0 ? 50 : 0)) % 100 === 0) ring(px, py, 8, 1.4, t * 0.05);
+        if ((t + rt(p) * 75) % 150 === 0) mkEnemy('mine', px, py + 8);
+        if ((t + rt(p) * 50) % 100 === 0) ring(px, py, 8, 1.4, t * 0.05);
       } else if (open) {
         if (t % 3 === 0) for (let k = 0; k < 3; k++) eshot(px, py, b.spin + k * Math.PI * 2 / 3, 1.5);
         if (t % 70 === 35) shootAimed(px, py, 2.8, [-8, 0, 8], true);
@@ -438,6 +439,43 @@ function updateBoss() {
       }
     }
     b.spin += 0.11;
+  } else if (b.stage === 3) { // IRON HERMIT: shell cannons fire quick pairs, claws throw fans, crystal core spins
+    b.x = W / 2 + Math.sin(t * 0.011) * 42; b.y = b.restY + Math.sin(t * 0.022) * 7;
+    for (const p of b.parts) {
+      if (!p.alive) continue;
+      const [px, py] = pos(p);
+      if (p.kind === 'claw') {
+        if ((t + rt(p) * 45) % 90 === 0) shootAimed(px, py, 2.2, [-30, -15, 0, 15, 30]);
+        if ((t + rt(p) * 120) % 240 === 0) ring(px, py, 12, 1.5, t * 0.05);
+      } else if (p.kind === 'cannon') {
+        const c = (t + rt(p) * 30) % 60;
+        if (c < 12 && c % 6 === 0) eshot(px + Math.cos(p.ang) * 10, py + Math.sin(p.ang) * 10, p.ang, 2.7);
+      } else if (open) {
+        if (t % 5 === 0) for (let k = 0; k < 2; k++) eshot(px, py, b.spin + k * Math.PI, 1.6);
+        if (t % 80 === 40) shootAimed(px, py, 2.8, [-10, 0, 10], true);
+        if (t % 220 === 110) ring(px, py, 18, 1.4, 0, true);
+        if (t % 300 === 150) WAVES.swoop(rnd() < 0.5 ? -1 : 1);
+      }
+    }
+    b.spin += 0.13;
+  } else { // CRIMSON KRAKEN (final): arm cannons, sweeping claw streams + mines, four-arm spiral core
+    b.x = W / 2 + Math.sin(t * 0.012) * 45; b.y = b.restY + Math.sin(t * 0.028) * 7;
+    for (const p of b.parts) {
+      if (!p.alive) continue;
+      const [px, py] = pos(p);
+      if (p.kind === 'cannon') {
+        if ((t + rt(p) * 35) % 70 === 0) for (const s of [-24, -12, 0, 12, 24]) eshot(px + Math.cos(p.ang) * 10, py + Math.sin(p.ang) * 10, p.ang + s * Math.PI / 180, 2.3);
+      } else if (p.kind === 'claw') {
+        if (t % 10 === 0) eshot(px, py, Math.PI / 2 + Math.sin(t * 0.05) * 0.9 * (p.dx > 0 ? -1 : 1), 1.8);
+        if ((t + rt(p) * 100) % 200 === 0) mkEnemy('mine', px, py + 8);
+      } else if (open) {
+        if (t % 3 === 0) for (let k = 0; k < 4; k++) eshot(px, py, b.spin + k * Math.PI / 2, 1.5);
+        if (t % 60 === 30) shootAimed(px, py, 2.9, [-12, 0, 12], true);
+        if (t % 160 === 80) ring(px, py, 22, 1.3, 0, true);
+        if (t % 240 === 120) WAVES.swoop(rnd() < 0.5 ? -1 : 1);
+      }
+    }
+    b.spin += open ? 0.09 : 0.1;
   }
 }
 
@@ -454,6 +492,10 @@ function damagePart(b, p, d) {
 }
 
 // bullet b (player) against boss; returns true if absorbed
+function inHull(b, x, y) { // inside the boss's silhouette (per-row left/right extent of the sprite)
+  const S = BOSS_SPR[b.stage], row = Math.floor(y - b.y + S.h / 2), sp = S.spans[row], u = x - b.x + S.w / 2;
+  return !!sp && u >= sp[0] && u <= sp[1];
+}
 function hitBoss(bl, bw) {
   const b = G.boss;
   if (!b || b.dying || b.y < 10) return false;
@@ -470,131 +512,22 @@ function hitBoss(bl, bw) {
       return true;
     }
   }
-  if (Math.abs(bl.x - b.x) < b.hw - 6 && bl.y < b.y + b.hh * 0.6 && bl.y > b.y - b.hh) { spark(bl.x, bl.y); return true; }
+  if (inHull(b, bl.x, bl.y)) { spark(bl.x, bl.y); return true; }
   return false;
 }
 
 // ---- boss drawing ------------------------------------------------------------
-function drawPartFlash(c, b, p) {
-  if (p.flash > 0 && p.alive) pcircle(c, b.x + p.dx, b.y + p.dy, p.r, '#fcfcfc');
-}
-function drawTurret(c, x, y, p, cols) {
-  if (!p.alive) { pcircle(c, x, y, p.r - 1, '#202020'); if ((G.t >> 3) & 1) { c.fillStyle = '#fc9838'; c.fillRect(x - 2, y, 2, 2); c.fillRect(x + 3, y - 2, 1, 1); } return; }
-  pcircle(c, x, y, p.r, cols[0]); pcircle(c, x, y, p.r - 2, cols[1]);
-  pline(c, x, y, x + Math.cos(p.ang) * (p.r + 5), y + Math.sin(p.ang) * (p.r + 5), cols[0], 3);
-  pline(c, x, y, x + Math.cos(p.ang) * (p.r + 4), y + Math.sin(p.ang) * (p.r + 4), cols[2], 1);
-  pcircle(c, x - 2, y - 2, 2, cols[2]);
-}
-// IRON LEVIATHAN seen from the side: a flying battleship, bow to the left.
-// Local (screen-aligned) offset of a part is (-dy, dx).
-function drawLeviathanSide(c, b) {
-  const t = G.t, open = coreOpen(b);
-  upright(c, b.x, b.y, () => {
-    for (let y = -24; y <= 24; y++) {
-      const q = 1 - (y / 26) ** 2, hl = Math.round(56 * Math.sqrt(Math.max(0, q))), hr = Math.round(46 * Math.sqrt(Math.max(0, q)));
-      const l = -hl + (y > 8 ? (y - 8) * 0.8 : 0);
-      c.fillStyle = '#202020'; c.fillRect(Math.round(l), y, hr - Math.round(l), 1);
-      c.fillStyle = y % 8 === 0 ? '#404040' : (y < -14 ? '#bcbcbc' : '#7c7c7c'); c.fillRect(Math.round(l) + 2, y, Math.max(0, hr - Math.round(l) - 4), 1);
-    }
-    c.fillStyle = '#d82800'; c.fillRect(-50, 4, 92, 2);
-    for (let k = -40; k <= 30; k += 10) { c.fillStyle = '#202020'; c.fillRect(k, -6, 3, 3); }
-    c.fillStyle = '#404040'; c.fillRect(-16, -32, 26, 10); c.fillStyle = '#bcbcbc'; c.fillRect(-14, -30, 22, 8);   // bridge tower
-    for (let i = 0; i < 4; i++) { c.fillStyle = (t >> 4) % 4 === i ? '#fcfcfc' : '#3cbcfc'; c.fillRect(-12 + i * 5, -28, 3, 2); }
-    pline(c, 4, -32, 4, -44, '#7c7c7c'); c.fillStyle = (t >> 3) & 1 ? '#d82800' : '#fcd800'; c.fillRect(3, -45, 3, 2);
-    c.fillStyle = '#404040'; c.fillRect(-14, 22, 20, 10); c.fillStyle = '#7c7c7c'; c.fillRect(-12, 24, 16, 6);   // ventral gondola
-    for (const y of [-12, 0, 12]) { c.fillStyle = '#404040'; c.fillRect(44, y - 3, 8, 6); c.fillStyle = (t >> 1) & 1 ? '#fcd800' : '#fc9838'; c.fillRect(52, y - 2, 3 + ((t >> 1) & 1) * 2, 4); }
-    for (const p of b.parts) {
-      const x = -p.dy, y = p.dx;
-      if (p.kind === 'turret') drawTurret(c, x, y, Object.assign({}, p, { ang: p.ang + Math.PI / 2 }), ['#202020', '#bcbcbc', '#fcfcfc']);
-      else if (p.alive) {
-        if (!open) { pcircle(c, x, y, p.r, '#404040'); c.fillStyle = '#7c7c7c'; for (let k = -6; k <= 6; k += 3) c.fillRect(x + k, y - 7, 1, 14); }
-        else { const pr = 1 + ((t >> 3) & 1); pcircle(c, x, y, p.r, '#881400'); pcircle(c, x, y, p.r - 2, '#d82800'); pcircle(c, x, y, 3 + pr, '#fc9838'); pcircle(c, x, y, 2, '#fcd800'); }
-      }
-      if (p.flash > 0 && p.alive) pcircle(c, x, y, p.r, '#fcfcfc');
-    }
-  });
+// The artwork has three damage states (intact / battered / wrecked) picked from the remaining hull. The same sprites are used
+// in the top and side views (the side view draws the world rotated, so the boss simply faces left there) and in the cockpit.
+function bossState(b) { const f = bossHpFrac(b); return b.dying || f < 0.38 ? 2 : f < 0.7 ? 1 : 0; }
+function drawBossSprite(c, b, x, y, w, h) { // centred on (x, y), scaled to w x h
+  const img = BOSS_IMG[b.stage][bossState(b)]; if (!img.complete || !img.naturalWidth) return false;
+  c.drawImage(img, Math.round(x - w / 2), Math.round(y - h / 2), Math.round(w), Math.round(h)); return true;
 }
 function drawBoss(c, b) {
-  const X = Math.round(b.x), Y = Math.round(b.y), t = G.t, open = coreOpen(b);
-  if (b.stage === 0 && SIDE) drawLeviathanSide(c, b);
-  else if (b.stage === 0) {
-    for (let j = -40; j <= 40; j++) {
-      const hw = Math.round(j < 20 ? 52 - Math.max(0, -j - 30) * 2 : 52 - (j - 20) * 2.2);
-      c.fillStyle = '#202020'; c.fillRect(X - hw, Y + j, hw * 2, 1);
-      c.fillStyle = (j + 40) % 10 === 0 ? '#404040' : '#7c7c7c'; c.fillRect(X - hw + 2, Y + j, hw * 2 - 4, 1);
-    }
-    c.fillStyle = '#bcbcbc'; c.fillRect(X - 10, Y - 36, 20, 60);
-    c.fillStyle = '#404040'; c.fillRect(X - 12, Y - 30, 24, 16);
-    c.fillStyle = '#7c7c7c'; c.fillRect(X - 10, Y - 28, 20, 12);
-    for (let i = 0; i < 4; i++) { c.fillStyle = (t >> 4) % 4 === i ? '#fcfcfc' : '#3cbcfc'; c.fillRect(X - 8 + i * 5, Y - 24, 3, 2); }
-    for (const j of [-24, -8, 28]) for (const s of [-1, 1]) { c.fillStyle = '#404040'; c.fillRect(X + s * 44 - 3, Y + j, 6, 5); c.fillStyle = '#d82800'; c.fillRect(X + s * 44 - 1, Y + j + 1, 2, 2); }
-    c.fillStyle = '#fcfcfc'; for (let i = 0; i < 3; i++) c.fillRect(X - 1, Y + 30 + i * 3, 2, 1);
-    for (const p of b.parts) {
-      const x = X + p.dx, y = Y + p.dy;
-      if (p.kind === 'turret') drawTurret(c, x, y, p, ['#202020', '#bcbcbc', '#fcfcfc']);
-      else if (p.alive) {
-        if (!open) { pcircle(c, x, y, p.r, '#404040'); c.fillStyle = '#7c7c7c'; for (let k = -6; k <= 6; k += 3) c.fillRect(x - 7, y + k, 14, 1); }
-        else { const pr = 1 + ((t >> 3) & 1); pcircle(c, x, y, p.r, '#881400'); pcircle(c, x, y, p.r - 2, '#d82800'); pcircle(c, x, y, 3 + pr, '#fc9838'); pcircle(c, x, y, 2, '#fcd800'); }
-      }
-      drawPartFlash(c, b, p);
-    }
-  } else if (b.stage === 1) {
-    for (let k = 0; k < 4; k++) for (const s of [-1, 1]) {
-      const a = Math.sin(t * 0.08 + k) * 4;
-      pline(c, X + s * (20 + k * 10), Y + 30, X + s * (26 + k * 12) + a, Y + 50 + k * 2, '#580058', 3);
-      pline(c, X + s * (20 + k * 10), Y + 30, X + s * (26 + k * 12) + a, Y + 50 + k * 2, '#b800bc', 1);
-    }
-    for (let j = -44; j <= 44; j++) {
-      const q = 1 - (j / 46) * (j / 46);
-      const hw = Math.round(58 * Math.sqrt(Math.max(0, q)) * (1 + 0.05 * Math.sin(j * 0.3 + t * 0.1)));
-      c.fillStyle = '#300030'; c.fillRect(X - hw, Y + j, hw * 2, 1);
-      c.fillStyle = (j + 44) % 7 < 2 ? '#580058' : '#881488'; c.fillRect(X - hw + 2, Y + j, Math.max(0, hw * 2 - 4), 1);
-      if (Math.abs(j) < 30) { c.fillStyle = '#b800bc'; c.fillRect(X - 4, Y + j, 8, 1); }
-    }
-    for (let k = -2; k <= 2; k++) { c.fillStyle = '#fce4a0'; c.fillRect(X + k * 9, Y - 38 + Math.abs(k) * 2, 2, 5); }
-    for (const p of b.parts) {
-      const x = X + p.dx, y = Y + p.dy;
-      if (p.kind === 'eye') {
-        if (!p.alive) { pcircle(c, x, y, p.r - 2, '#202020'); continue; }
-        pcircle(c, x, y, p.r, '#005800'); pcircle(c, x, y, p.r - 2, '#58d854');
-        const a = aimAt(x, y); pcircle(c, x + Math.cos(a) * 3, y + Math.sin(a) * 3, 3, '#000');
-        c.fillStyle = '#fcfcfc'; c.fillRect(x - 4, y - 5, 2, 2);
-      } else if (p.alive) {
-        const op = open ? 6 + ((t >> 2) & 3) : 1;
-        c.fillStyle = '#300030'; c.fillRect(x - 12, y - op - 1, 24, op * 2 + 2);
-        c.fillStyle = open ? '#d82800' : '#580058'; c.fillRect(x - 10, y - op, 20, op * 2);
-        if (open) { pcircle(c, x, y, 3, '#fcd800'); c.fillStyle = '#fcfcfc'; for (let k = -8; k <= 6; k += 4) { c.fillRect(x + k, y - op, 2, 3); c.fillRect(x + k + 1, y + op - 3, 2, 3); } }
-      }
-      drawPartFlash(c, b, p);
-    }
-  } else {
-    for (let j = -42; j <= 42; j++) {
-      const hw = Math.round(64 - Math.abs(j) * 0.6);
-      c.fillStyle = '#202020'; c.fillRect(X - hw, Y + j, hw * 2, 1);
-      c.fillStyle = (j + 42) % 8 === 0 ? '#bcbcbc' : '#7c7c7c'; c.fillRect(X - hw + 2, Y + j, hw * 2 - 4, 1);
-    }
-    c.fillStyle = '#404040'; c.fillRect(X - 30, Y - 34, 60, 66);
-    c.fillStyle = '#0000a8'; for (let k = 0; k < 6; k++) c.fillRect(X - 26 + k * 9, Y - 30, 6, 3);
-    c.fillStyle = (t >> 3) & 1 ? '#fcd800' : '#d82800'; c.fillRect(X - 60, Y - 2, 4, 4); c.fillRect(X + 56, Y - 2, 4, 4);
-    pline(c, X - 50, Y - 20, X - 58, Y - 44, '#bcbcbc'); pline(c, X + 50, Y - 20, X + 58, Y - 44, '#bcbcbc');
-    for (const p of b.parts) {
-      const x = X + p.dx, y = Y + p.dy;
-      if (p.kind === 'cannon') drawTurret(c, x, y, p, ['#000058', '#0058f8', '#3cbcfc']);
-      else if (p.kind === 'pod') {
-        if (!p.alive) { c.fillStyle = '#202020'; c.fillRect(x - 7, y - 7, 14, 14); continue; }
-        c.fillStyle = '#300030'; c.fillRect(x - 8, y - 8, 16, 16);
-        const o = (t % 150) > 120 ? 4 : 1;
-        c.fillStyle = '#b800bc'; c.fillRect(x - 7, y - 7, 14, 7 - o); c.fillRect(x - 7, y + o, 14, 7 - o);
-        c.fillStyle = '#fcd800'; c.fillRect(x - 6, y - o, 12, o * 2);
-      } else if (p.alive) {
-        pcircle(c, x, y, p.r + 2, '#202020');
-        if (!open) { pcircle(c, x, y, p.r, '#404040'); c.fillStyle = '#7c7c7c'; for (let k = -9; k <= 9; k += 3) c.fillRect(x + k, y - 8, 1, 16); }
-        else {
-          pcircle(c, x, y, p.r, '#0000a8'); pcircle(c, x, y, p.r - 3, '#0058f8'); pcircle(c, x, y, 4, '#3cbcfc'); pcircle(c, x, y, 2, '#fcfcfc');
-          for (let k = 0; k < 3; k++) { const a = b.spin + k * 2.094; c.fillStyle = '#fcfcfc'; c.fillRect(Math.round(x + Math.cos(a) * (p.r + 4)), Math.round(y + Math.sin(a) * (p.r + 4)), 2, 2); }
-        }
-      }
-      drawPartFlash(c, b, p);
-    }
-  }
+  const S = BOSS_SPR[b.stage], jx = b.dying ? ((G.t & 1) * 2 - 1) * 1.5 : 0;
+  c.save(); c.imageSmoothingEnabled = false;
+  drawBossSprite(c, b, b.x + jx, b.y, S.w, S.h);
+  c.restore();
+  drawBossDamage(c, b, b.x + jx, b.y, S.w, S.h, false);
 }

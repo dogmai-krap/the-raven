@@ -80,13 +80,18 @@ function drawHorizon(c, cx, cy, r, roll, pitch, pal, stars) {
 // Apparent size = unit span x perspective (70 / (distance + 30)), so a boss (~110 wide) fills the
 // canopy as it closes in while a dart (~15 wide) stays a speck.  Shapes are drawn in [-1,1] space.
 const CT_DOT = { dart: '#d82800', saucer: '#9ca4b0', gunship: '#9ca4b0', carrier: '#8c94a0', spore: '#58d854', sweeper: '#b0b8c4',
-  mine: '#7c7c7c', boss0: '#9ca4b0', boss1: '#b800bc', boss2: '#586070', bullet: '#fcd800' };
+  mine: '#7c7c7c', boss0: '#6c88a8', boss1: '#6c5c88', boss2: '#d070e0', boss3: '#8c8c88', boss4: '#c03828', bullet: '#fcd800' };
 function drawContact(c, type, sx, sy, pw, ph, obj) {
   if (pw < 4.5) { // too far to see detail: outlined dot
     const w = Math.max(1, Math.round(pw)), h = Math.max(1, Math.round(ph));
     c.fillStyle = '#000'; c.fillRect(Math.round(sx - w / 2) - 1, Math.round(sy - h / 2) - 1, w + 2, h + 2);
     c.fillStyle = CT_DOT[type] || '#fff'; c.fillRect(Math.round(sx - w / 2), Math.round(sy - h / 2), w, h);
     return;
+  }
+  if (obj && type.startsWith('boss')) { // the stage boss: its artwork (damage state follows the hull), squashed a little by the viewing angle
+    const S = BOSS_SPR[obj.stage], bh = pw * S.h / S.w * 0.7, jx = obj.dying ? ((G.t & 1) * 2 - 1) * 1.5 : 0;
+    c.save(); c.imageSmoothingEnabled = true; drawBossSprite(c, obj, sx + jx, sy, pw, bh); c.restore();
+    drawBossDamage(c, obj, sx + jx, sy, pw, bh, true); return;
   }
   const hw = pw / 2, hh = ph / 2, X = u => Math.round(sx + u * hw), Y = v => Math.round(sy + v * hh);
   const poly = (pts, col) => { c.fillStyle = col; c.beginPath(); pts.forEach((p, i) => i ? c.lineTo(X(p[0]), Y(p[1])) : c.moveTo(X(p[0]), Y(p[1]))); c.closePath(); c.fill(); };
@@ -101,49 +106,34 @@ function drawContact(c, type, sx, sy, pw, ph, obj) {
     case 'spore': oval(0, 0, 1, 1, '#2c8c34'); oval(0, 0, 0.7, 0.7, '#58d854'); oval(-0.2, -0.2, 0.2, 0.2, '#c8fc9c'); break;
     case 'sweeper': poly([[-1, 0], [-0.3, -0.6], [0.3, -0.6], [1, 0], [0.3, 0.55], [-0.3, 0.55]], '#b0b8c4'); rect(-1, -0.12, -0.8, 0.12, '#d82800'); rect(0.8, -0.12, 1, 0.12, '#d82800'); break;
     case 'mine': oval(0, 0, 0.75, 0.75, '#7c7c7c'); rect(-1, -0.1, 1, 0.1, '#7c7c7c'); rect(-0.1, -1, 0.1, 1, '#7c7c7c'); oval(0, 0, 0.25, 0.25, blink(10) ? '#fc3c28' : '#7c1400'); break;
-    case 'boss0': // IRON LEVIATHAN: armoured hull, twin turrets, bridge, glowing core
-      poly([[-1, 0.1], [-0.82, -0.35], [0.82, -0.35], [1, 0.1], [0.6, 0.85], [-0.6, 0.85]], '#6c7480'); rect(-0.85, -0.5, 0.85, -0.32, '#9ca4b0');
-      oval(-0.62, -0.5, 0.17, 0.3, '#404850'); oval(0.62, -0.5, 0.17, 0.3, '#404850'); rect(-0.66, -1, -0.58, -0.5, '#303840'); rect(0.58, -1, 0.66, -0.5, '#303840');
-      rect(-0.12, -0.85, 0.12, -0.35, '#b0b8c4'); rect(-0.7, 0.2, 0.7, 0.28, '#404850'); oval(0, 0.5, 0.2, 0.25, blink(14) ? '#fc7460' : '#d82800'); break;
-    case 'boss1': // HIVE QUEEN: organic body, glaring eyes, toothed maw
-      oval(0, 0, 1, 0.92, '#6c1c58'); oval(0, -0.1, 0.8, 0.7, '#8c2c78'); rect(-0.08, -1, 0.08, -0.5, '#a83c90');
-      oval(-0.6, -0.2, 0.2, 0.26, '#fcd800'); oval(0.6, -0.2, 0.2, 0.26, '#fcd800'); oval(-0.6, -0.2, 0.07, 0.2, '#300018'); oval(0.6, -0.2, 0.07, 0.2, '#300018');
-      oval(0, 0.5, 0.42, 0.32, '#300018'); for (let t = -3; t <= 3; t += 2) rect(t * 0.1 - 0.04, 0.3, t * 0.1 + 0.04, 0.45, '#fcfcfc'); break;
-    case 'boss2': // OVERMIND CITADEL: station block, railguns, mine pods, cyan core
-      rect(-0.4, -0.55, 0.4, 0.85, '#586070'); rect(-1, 0, -0.4, 0.55, '#404850'); rect(0.4, 0, 1, 0.55, '#404850');
-      rect(-1, 0.1, -0.82, 0.95, '#7c8490'); rect(0.82, 0.1, 1, 0.95, '#7c8490'); oval(-0.52, -0.6, 0.2, 0.28, '#9ca4b0'); oval(0.52, -0.6, 0.2, 0.28, '#9ca4b0');
-      rect(-0.04, -1, 0.04, -0.55, '#b0b8c4'); oval(0, 0.2, 0.26, 0.3, blink(12) ? '#fcfcfc' : '#3cbcfc'); break;
     default: c.fillStyle = CT_DOT[type] || '#fff'; c.fillRect(X(-1), Y(-1), Math.max(1, pw), Math.max(1, ph));
   }
-  if (obj && type.startsWith('boss')) drawBossDamage(c, obj, sx, sy, pw, ph);
 }
-// Boss damage on the forward contact: where each part sits on the head-on silhouette (same order as BOSSES[].parts)
-const BOSS_ANCHOR = [
-  [[-0.62, -0.5], [0.62, -0.5], [0, 0.5]],                          // IRON LEVIATHAN: turret, turret, core
-  [[-0.6, -0.2], [0.6, -0.2], [0, 0.5]],                            // HIVE QUEEN: eye, eye, maw core
-  [[-0.91, 0.5], [0.91, 0.5], [-0.52, -0.6], [0.52, -0.6], [0, 0.2]] // OVERMIND CITADEL: cannon x2, pod x2, core
-];
-// Hit flash on the part that is being shot, charred holes with embers and smoke where parts were destroyed, smoke from badly hurt parts,
-// scorch marks as the whole hull weakens, a hull bar, and blasts while the boss is going down.
-function drawBossDamage(c, b, sx, sy, pw, ph) {
-  const A = BOSS_ANCHOR[b.stage]; if (!A) return;
-  const hw = pw / 2, hh = ph / 2, t = G.t, frac = bossHpFrac(b), ap = (u, v) => [Math.round(sx + u * hw), Math.round(sy + v * hh)];
-  const blob = (u, v, r, col, al = 1) => { c.globalAlpha = al; c.fillStyle = col; const q = ap(u, v); c.beginPath(); c.ellipse(q[0], q[1], Math.max(0.8, r * hw), Math.max(0.8, r * hh), 0, 0, Math.PI * 2); c.fill(); c.globalAlpha = 1; };
-  const smoke = (u, v, n, k0) => { for (let k = 0; k < n; k++) { const ph0 = ((t * 0.025 + k / n + k0 * 0.31) % 1); blob(u + Math.sin(ph0 * 6 + k0 + k) * 0.1, v - ph0 * 0.9, 0.06 + ph0 * 0.12, '#303030', 0.7 * (1 - ph0)); } };
-  if (frac < 0.75) { const n = frac < 0.4 ? 4 : 2; for (let k = 0; k < n; k++) blob(Math.sin(k * 5.1 + b.stage) * 0.6, Math.cos(k * 3.7 + b.stage) * 0.5, 0.14 + 0.03 * k, '#101010', 0.55); } // scorch marks
+// Boss damage overlay, shared by the cockpit contact (cock = true: also a hull bar and blasts while it dies) and the top / side
+// views. (sx, sy) = sprite centre, pw x ph = drawn size. Parts sit at (dx / hw, dy / hh) of the sprite. The artwork itself switches
+// between intact / battered / wrecked; on top of that: a hit flash on the part being shot, a charred crater with embers and smoke
+// where a part was destroyed, smoke and sparks from badly hurt parts, and a pulsing glow on the core once it is exposed.
+function drawBossDamage(c, b, sx, sy, pw, ph, cock) {
+  const hw = pw / 2, hh = ph / 2, t = G.t, frac = bossHpFrac(b), asp = ph / pw, def = BOSSES[b.stage], rise = 0.6;
+  const blob = (u, v, r, col, al = 1) => { c.globalAlpha = al; c.fillStyle = col; c.beginPath(); c.ellipse(Math.round(sx + u * hw), Math.round(sy + v * hh), Math.max(0.8, r * hw), Math.max(0.8, r * hw * asp), 0, 0, Math.PI * 2); c.fill(); c.globalAlpha = 1; };
+  const smoke = (u, v, n, k0) => { for (let k = 0; k < n; k++) { const ph0 = ((t * 0.025 + k / n + k0 * 0.31) % 1); blob(u + Math.sin(ph0 * 6 + k0 + k) * 0.1, v - ph0 * rise, 0.05 + ph0 * 0.1, '#303030', 0.7 * (1 - ph0)); } };
+  const open = coreOpen(b);
   b.parts.forEach((p, i) => {
-    const a = A[i]; if (!a) return;
-    const r = p.kind === 'core' ? 0.26 : 0.2;
+    const u = p.dx / b.hw, v = p.dy / b.hh, r = p.r / b.hw;
     if (!p.alive) { // destroyed: charred crater, embers, smoke
-      blob(a[0], a[1], r * 1.1, '#101010'); blob(a[0], a[1], r * 0.62, '#2a1408');
-      if (((t + i * 5) >> 2) & 1) blob(a[0] + 0.05, a[1] - 0.03, 0.06, '#fc9838');
-      if (!b.dying) smoke(a[0], a[1], 3, i);
-    } else if (p.flash > 0) blob(a[0], a[1], r * 1.2, '#fcfcfc'); // being hit
-    else if (p.hp < p.max * 0.5) { smoke(a[0], a[1], 1, i); if (((t + i * 7) % 18) < 3) blob(a[0], a[1], 0.07, '#fcd800'); } // badly hurt
+      blob(u, v, r * 0.85, '#101010', 0.75); blob(u, v, r * 0.5, '#2a1408');
+      if (((t + i * 5) >> 2) & 1) blob(u + 0.04, v - 0.03, r * 0.35, '#fc9838');
+      if (!b.dying) smoke(u, v, 3, i);
+    } else if (p.flash > 0) blob(u, v, r * 1.25, '#fcfcfc', 0.75); // being hit
+    else if (p.hp < p.max * 0.5) { smoke(u, v, 1, i); if (((t + i * 7) % 18) < 3) blob(u, v, r * 0.4, '#fcd800'); } // badly hurt
+    else if (p.kind === 'core' && open && !b.dying) { // core exposed: pulsing halo
+      c.globalCompositeOperation = 'lighter'; blob(u, v, r * (1.2 + 0.25 * Math.sin(t * 0.25)), def.glow, 0.28); blob(u, v, r * 0.55, '#fcfcfc', 0.35); c.globalCompositeOperation = 'source-over';
+    }
   });
+  if (!cock) return;
   if (b.dying) { // going down: a string of blasts over the hull
     for (let k = 0; k < 5; k++) {
-      const q = Math.floor(t / 4) + k * 7, u = Math.sin(q * 12.9898) * 0.85, v = Math.sin(q * 78.233) * 0.8, f = ((t >> 1) + k) % 4;
+      const q = Math.floor(t / 4) + k * 7, u = Math.sin(q * 12.9898) * 0.7, v = Math.sin(q * 78.233) * 0.7, f = ((t >> 1) + k) % 4;
       blob(u, v, 0.14 + f * 0.05, f < 2 ? '#fcfcfc' : '#fc9838', 0.9 - f * 0.15);
     }
   } else if (pw >= 14) { // hull bar over the contact
